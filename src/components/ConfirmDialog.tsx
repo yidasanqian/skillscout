@@ -1,6 +1,9 @@
-import { X } from "lucide-react";
-import type { TFunction } from "../i18n";
+import { PlayCircle, TriangleAlert } from "lucide-react";
 import { formatCommand } from "../api/skills";
+import type { TFunction } from "../i18n";
+import { CopyButton } from "./CopyButton";
+import { IconTile } from "./IconTile";
+import { Sheet } from "./Sheet";
 
 export interface ConfirmDialogState {
   title: string;
@@ -19,49 +22,60 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({ state, t, busy, onClose }: ConfirmDialogProps) {
-  if (!state) {
-    return null;
-  }
-
   return (
-    <div className="modal-backdrop" role="presentation">
-      <section className="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-        <div className="modal__header">
-          <h2 id="confirm-title">{state.title}</h2>
-          <button className="icon-button" type="button" onClick={onClose} aria-label={t("common.close")}>
-            <X size={16} />
-          </button>
-        </div>
-        <div className="confirm-rows">
-          {state.rows.map((row) => (
-            <div className="confirm-row" key={row.label}>
-              <span>{row.label}</span>
-              <strong>{row.value}</strong>
+    <Sheet
+      open={Boolean(state)}
+      title={state?.title ?? ""}
+      size="sm"
+      closeLabel={t("common.close")}
+      onClose={onClose}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || busy || !state) return;
+        if (event.target instanceof HTMLElement && event.target.closest("button")) return;
+        event.preventDefault();
+        void state.onConfirm();
+      }}
+    >
+      {state ? (
+        <>
+          <div className="sheet__body">
+            <div className="alert">
+              <IconTile
+                large
+                tone={state.danger ? "danger" : "accent"}
+                icon={state.danger ? TriangleAlert : PlayCircle}
+                size={17}
+              />
+              <div className="alert__rows">
+                {state.rows.map((row) => (
+                  <div className="alert__row" key={row.label}>
+                    <span>{row.label}</span>
+                    <strong>{row.value}</strong>
+                  </div>
+                ))}
+              </div>
+              <div className="command-line">
+                <code title={formatCommand(state.args)}>{formatCommand(state.args)}</code>
+                <CopyButton t={t} label={t("common.copy")} value={() => formatCommand(state.args)} />
+              </div>
             </div>
-          ))}
-        </div>
-        <div className="field-stack">
-          <label>{t("common.command")}</label>
-          <code className="command-preview">{formatCommand(state.args)}</code>
-        </div>
-        <div className="field-stack">
-          <label>{t("confirm.args")}</label>
-          <pre className="code-block code-block--small">{JSON.stringify(state.args, null, 2)}</pre>
-        </div>
-        <div className="modal__footer">
-          <button type="button" className="button button--secondary" onClick={onClose} disabled={busy}>
-            {t("common.cancel")}
-          </button>
-          <button
-            type="button"
-            className={`button ${state.danger ? "button--danger" : "button--primary"}`}
-            onClick={() => void state.onConfirm()}
-            disabled={busy}
-          >
-            {busy ? t("common.running") : state.confirmLabel}
-          </button>
-        </div>
-      </section>
-    </div>
+          </div>
+          <div className="sheet__footer">
+            <button className="btn btn--secondary" type="button" onClick={onClose} disabled={busy}>
+              {t("common.cancel")}
+            </button>
+            <button
+              className={`btn ${state.danger ? "btn--danger" : "btn--primary"}`}
+              type="button"
+              data-autofocus
+              onClick={() => void state.onConfirm()}
+              disabled={busy}
+            >
+              {busy ? t("common.running") : state.confirmLabel}
+            </button>
+          </div>
+        </>
+      ) : null}
+    </Sheet>
   );
 }

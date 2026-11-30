@@ -1,10 +1,15 @@
-import { RefreshCw, Trash2, Upload } from "lucide-react";
+import { PackageCheck, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { buildRemoveArgs, buildUpdateArgs, formatCommand } from "../api/skills";
 import { CopyButton } from "../components/CopyButton";
+import { EmptyState } from "../components/EmptyState";
+import { IconTile } from "../components/IconTile";
+import { Group } from "../components/Panel";
+import { Segmented } from "../components/Segmented";
 import type { TFunction } from "../i18n";
 import type { AgentCatalogResponse, AgentInfo, Scope, SkillRecord } from "../types";
 import { formatTerminalOutput } from "../utils/terminal";
+import { monogram } from "../utils/monogram";
 
 interface InstalledViewProps {
   skills: SkillRecord[];
@@ -19,25 +24,11 @@ interface InstalledViewProps {
   onRemove: (skill: SkillRecord) => void;
   onUpdate: (skill: SkillRecord) => void;
   onPreview: (skill: SkillRecord) => void;
+  onOpenInstall: () => void;
 }
 
 function normalizePath(path: string) {
   return path.replaceAll("\\", "/").replace(/\/+$/, "");
-}
-
-function pathMatchesDir(path: string, dir: string) {
-  const normalizedPath = normalizePath(path);
-  const normalizedDir = normalizePath(dir);
-  if (!normalizedDir) return false;
-  if (normalizedPath === normalizedDir || normalizedPath.startsWith(`${normalizedDir}/`)) return true;
-  return !normalizedDir.startsWith("/") && normalizedPath.includes(`/${normalizedDir}/`);
-}
-
-function matchingAgents(path: string, agents: AgentInfo[]) {
-  return agents.filter((agent) => {
-    const dirs = [agent.globalSkillsDir, agent.projectSkillsDir].filter(Boolean) as string[];
-    return dirs.some((dir) => pathMatchesDir(path, dir));
-  });
 }
 
 function normalizeAgentName(name: string) {
@@ -77,25 +68,28 @@ function agentInstallDir(skill: SkillRecord, agent: AgentInfo, canonicalDir: str
 function symlinkPaths(skill: SkillRecord, catalog: AgentCatalogResponse): string[] {
   const normalizedSource = normalizePath(skill.source);
   const lastSlash = normalizedSource.lastIndexOf("/");
-  if (lastSlash < 0) return [];  // source 无路径分隔符，无法推算软链位置
+  if (lastSlash < 0) return [];
   const canonicalDir = normalizedSource.substring(0, lastSlash);
   const paths = explicitLinkedAgents(skill, catalog.agents).flatMap((agent) => {
     const dir = agentInstallDir(skill, agent, canonicalDir, catalog);
     if (!dir) return [];
     const normalizedDir = normalizePath(dir);
-    if (normalizedDir === canonicalDir) return [];  // 排除规范路径自身所在的目录
+    if (normalizedDir === canonicalDir) return [];
     return [`${normalizedDir}/${skill.name}`];
   });
   return [...new Set(paths)];
 }
 
-function locationLabel(path: string, catalog: AgentCatalogResponse, t: TFunction) {
-  const matches = matchingAgents(path, catalog.agents);
-  if (matches.length === 0) return t("installed.locationUnknown");
-  if (matches.some((agent) => agent.isUniversal)) {
-    return `${t("installed.locationUniversal")} (${matches.filter((agent) => agent.isUniversal).length})`;
-  }
-  return matches.map((agent) => agent.displayName).join(", ");
+function shortDate(value: string | undefined) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString();
+}
+
+function agentsSummary(skill: SkillRecord, t: TFunction) {
+  if (skill.agents.length === 0) return t("installed.agentsEmpty");
+  const shown = skill.agents.slice(0, 2).join(", ");
+  return skill.agents.length > 2 ? `${shown} +${skill.agents.length - 2}` : shown;
 }
 
 export function InstalledView({
@@ -111,55 +105,59 @@ export function InstalledView({
   onRemove,
   onUpdate,
   onPreview,
+  onOpenInstall,
 }: InstalledViewProps) {
   const [scope, setScope] = useState<Scope>(defaultScope);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  const [verifiedPathsById, setVerifiedPathsById] = useState<Map<string, string[]>>(new Map());
+
   function toggleRow(id: string) {
     setExpandedRows((prev) => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }
-
-  const [verifiedPathsById, setVerifiedPathsById] = useState<Map<string, string[]>>(new Map());
 
   useEffect(() => {
     let cancelled = false;
     const pathToSkillId = new Map<string, string>();
     const allPaths: string[] = [];
     for (const skill of skills) {
-      for (const p of symlinkPaths(skill, agentCatalog)) {
-        // 同一路径理论上只归属一个 skill；重复时取先遇到的
-        if (!pathToSkillId.has(p)) {
-          allPaths.push(p);
-          pathToSkillId.set(p, skill.id);
+      for (const path of symlinkPaths(skill, agentCatalog)) {
+        if (!pathToSkillId.has(path)) {
+          allPaths.push(path);
+          pathToSkillId.set(path, skill.id);
         }
       }
     }
     if (allPaths.length === 0) {
       setVerifiedPathsById(new Map());
-      return () => { cancelled = true; };
+      return () => {
+        cancelled = true;
+      };
     }
     void onCheckPaths(allPaths)
       .then((existing) => {
         if (cancelled) return;
         const result = new Map<string, string[]>();
-        for (const p of existing) {
-          const skillId = pathToSkillId.get(p);
+        for (const path of existing) {
+          const skillId = pathToSkillId.get(path);
           if (skillId) {
             const current = result.get(skillId) ?? [];
-            current.push(p);
+            current.push(path);
             result.set(skillId, current);
           }
         }
         setVerifiedPathsById(result);
       })
       .catch(() => {
-        if (cancelled) return;
-        setVerifiedPathsById(new Map());
+        if (!cancelled) setVerifiedPathsById(new Map());
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [skills, agentCatalog, onCheckPaths]);
 
   useEffect(() => {
@@ -167,139 +165,138 @@ export function InstalledView({
   }, [onRefresh, scope]);
 
   return (
-    <div className="page-stack">
-      <section className="page-header">
-        <div>
-          <div className="title-row">
-            <h1>{t("installed.title")}</h1>
-            <span className="title-badge">
-              {scope === "global" ? t("common.global") : t("common.project")} · {skills.length}
-            </span>
-          </div>
-          <p>{t("installed.subtitle")}</p>
+    <div className="view">
+      <header className="view-header">
+        <div className="view-header__text">
+          <h1 className="view-title">{t("installed.title")}</h1>
+          <p className="view-subtitle">{t("installed.subtitle")}</p>
         </div>
-        <button className="button button--primary" type="button" onClick={() => onRefresh(scope)} disabled={loading}>
-          <RefreshCw size={15} className={loading ? "spin" : ""} />
-          {t("common.refresh")}
-        </button>
-      </section>
-
-      <section className="section-panel">
-        <div className="toolbar-row">
-          <label>
-            {t("common.scope")}
-            <select value={scope} onChange={(event) => setScope(event.target.value as Scope)}>
-              <option value="global">{t("common.global")} -g</option>
-              <option value="project">{t("common.project")} -p</option>
-            </select>
-          </label>
+        <div className="view-actions">
+          <button
+            className="btn btn--secondary btn--sm"
+            type="button"
+            onClick={() => onRefresh(scope)}
+            disabled={loading}
+          >
+            <RefreshCw size={13} className={loading ? "spin" : ""} />
+            {t("common.refresh")}
+          </button>
         </div>
-        <p className="hint-text">{t("installed.scopeOnlyHint")}</p>
-      </section>
+      </header>
 
-      <section className="section-panel">
-        {!parsed ? <div className="notice notice--warning">{t("installed.parseFailed")}</div> : null}
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{t("common.skill")}</th>
-                <th>{t("installed.path")}</th>
-                <th>{t("installed.locationType")}</th>
-                <th>{t("installed.linkedAgents")}</th>
-                <th>{t("common.scope")}</th>
-                <th>{t("installed.updated")}</th>
-                <th>{t("common.actions")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {skills.map((skill) => (
-                <tr key={skill.id}>
-                  <td>
-                    <button className="skill-name-btn" type="button" onClick={() => onPreview(skill)}>
-                      {skill.name}
+      <div className="view-bar">
+        <Segmented
+          ariaLabel={t("common.scope")}
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: "global", label: t("common.global") },
+            { value: "project", label: t("common.project") },
+          ]}
+        />
+        <span className="view-bar__count">{t("installed.items", { count: skills.length })}</span>
+      </div>
+      <p className="hint">{t("installed.scopeOnlyHint")}</p>
+
+      {!parsed ? <div className="notice notice--warning">{t("installed.parseFailed")}</div> : null}
+
+      <Group>
+        {skills.length === 0 ? (
+          <EmptyState
+            icon={PackageCheck}
+            title={t("installed.emptyTitle")}
+            text={t("installed.emptyText")}
+            actions={
+              <button className="btn btn--primary" type="button" onClick={onOpenInstall}>
+                {t("nav.install")}
+              </button>
+            }
+          />
+        ) : (
+          skills.map((skill) => {
+            const links = verifiedPathsById.get(skill.id) ?? [];
+            const expanded = expandedRows.has(skill.id);
+            const updated = shortDate(skill.updatedAt);
+            return (
+              <div className="skill-row" key={skill.id}>
+                <button className="skill-row__main" type="button" onClick={() => onPreview(skill)}>
+                  <IconTile text={monogram(skill.name)} large />
+                  <span className="row__text">
+                    <span className="row__title">{skill.name}</span>
+                    <span className="row__sub mono" title={skill.source}>
+                      {skill.source}
+                    </span>
+                  </span>
+                  <span className="skill-row__meta" title={skill.agents.join(", ")}>
+                    <span>{agentsSummary(skill, t)}</span>
+                    {updated ? <span title={skill.updatedAt}>{updated}</span> : null}
+                  </span>
+                </button>
+                <div className="skill-row__actions">
+                  <button
+                    className="icon-btn"
+                    type="button"
+                    onClick={() => onUpdate(skill)}
+                    aria-label={t("common.update")}
+                    title={t("common.update")}
+                  >
+                    <Upload size={14} />
+                  </button>
+                  <button
+                    className="icon-btn icon-btn--danger"
+                    type="button"
+                    onClick={() => onRemove(skill)}
+                    aria-label={t("common.remove")}
+                    title={t("common.remove")}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                  <CopyButton
+                    t={t}
+                    label={t("installed.copyCommand")}
+                    value={() =>
+                      `${formatCommand(
+                        buildUpdateArgs({ skillName: skill.name, agents: skill.agents, scope: skill.scope }),
+                      )}\n${formatCommand(
+                        buildRemoveArgs({ skillName: skill.name, agents: skill.agents, scope: skill.scope }),
+                      )}`
+                    }
+                  />
+                </div>
+                {links.length > 0 ? (
+                  <div className="skill-row__links">
+                    <button className="link-toggle" type="button" onClick={() => toggleRow(skill.id)}>
+                      {expanded
+                        ? t("installed.symlinkCollapse")
+                        : t("installed.symlinkPaths", { count: links.length })}
                     </button>
-                    {skill.description ? <small>{skill.description}</small> : null}
-                  </td>
-                  <td>
-                    <div className="symlink-cell">
-                      <code>{skill.source}</code>
-                      {(() => {
-                        const links = verifiedPathsById.get(skill.id) ?? [];
-                        if (links.length === 0) return null;
-                        const expanded = expandedRows.has(skill.id);
-                        return (
-                          <>
-                            <button
-                              className="symlink-toggle"
-                              type="button"
-                              onClick={() => toggleRow(skill.id)}
-                            >
-                              {expanded
-                                ? t("installed.symlinkCollapse")
-                                : t("installed.symlinkPaths", { count: links.length })}
-                            </button>
-                            {expanded ? (
-                              <div className="symlink-list">
-                                {links.map((p) => (
-                                  <div key={p} className="symlink-item">
-                                    <span className="symlink-arrow">↳</span>
-                                    <code>{p}</code>
-                                  </div>
-                                ))}
-                              </div>
-                            ) : null}
-                          </>
-                        );
-                      })()}
-                    </div>
-                  </td>
-                  <td>{locationLabel(skill.source, agentCatalog, t)}</td>
-                  <td>{skill.agents.length > 0 ? skill.agents.join(", ") : t("installed.agentsEmpty")}</td>
-                  <td>{skill.scope === "global" ? t("common.global") : t("common.project")}</td>
-                  <td>{skill.updatedAt ? new Date(skill.updatedAt).toLocaleString() : t("common.none")}</td>
-                  <td>
-                    <div className="row-actions">
-                      <button className="icon-button" type="button" onClick={() => onUpdate(skill)} aria-label={t("common.update")}>
-                        <Upload size={15} />
-                      </button>
-                      <button className="icon-button danger" type="button" onClick={() => onRemove(skill)} aria-label={t("common.remove")}>
-                        <Trash2 size={15} />
-                      </button>
-                      <CopyButton
-                        t={t}
-                        label={t("installed.copyCommand")}
-                        value={() =>
-                          `${formatCommand(
-                            buildUpdateArgs({ skillName: skill.name, agents: skill.agents, scope: skill.scope }),
-                          )}\n${formatCommand(buildRemoveArgs({ skillName: skill.name, agents: skill.agents, scope: skill.scope }))}`
-                        }
-                      />
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {skills.length === 0 ? (
-                <tr>
-                  <td colSpan={7}>
-                    <div className="empty-state">
-                      <strong>{t("installed.emptyTitle")}</strong>
-                      <span>{t("installed.emptyText")}</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                    {expanded ? (
+                      <div className="symlink-list">
+                        {links.map((path) => (
+                          <div key={path} className="symlink-item">
+                            <span aria-hidden="true">↳</span>
+                            <span>{path}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })
+        )}
+      </Group>
 
-      <section className="section-panel">
-        <details>
-          <summary>{t("common.rawOutput")}</summary>
+      <details className="disclosure">
+        <summary className="disclosure__summary">
+          <span className="disclosure__chevron">›</span>
+          {t("common.rawOutput")}
+        </summary>
+        <div className="disclosure__body">
           <pre className="code-block">{formatTerminalOutput(rawOutput, t("common.none"))}</pre>
-        </details>
-      </section>
+        </div>
+      </details>
     </div>
   );
 }

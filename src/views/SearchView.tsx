@@ -1,10 +1,15 @@
-import { Download, ExternalLink, Search as SearchIcon } from "lucide-react";
-import { useState } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { Download, Search as SearchIcon, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { SkillsApi } from "../api/skills";
+import { CopyButton } from "../components/CopyButton";
+import { EmptyState } from "../components/EmptyState";
+import { IconTile } from "../components/IconTile";
+import { Group } from "../components/Panel";
 import type { TFunction } from "../i18n";
 import type { CommandResult, InstallDraft, SkillSearchResult } from "../types";
 import { formatTerminalOutput } from "../utils/terminal";
+import { monogram } from "../utils/monogram";
 
 interface SearchViewProps {
   api: SkillsApi;
@@ -14,8 +19,10 @@ interface SearchViewProps {
   onPrepareInstall: (draft: InstallDraft) => void;
 }
 
+const EXAMPLES = ["frontend-design", "design-taste-frontend", "office-pptx"];
+
 function inferSkillName(source: string) {
-  return source.split(/[\/@]/).filter(Boolean).at(-1) ?? "";
+  return source.split(/[\\/@]/).filter(Boolean).at(-1) ?? "";
 }
 
 export function SearchView({ api, canMutate, t, onCommand, onPrepareInstall }: SearchViewProps) {
@@ -25,12 +32,28 @@ export function SearchView({ api, canMutate, t, onCommand, onPrepareInstall }: S
   const [rawOutput, setRawOutput] = useState("");
   const [selected, setSelected] = useState<SkillSearchResult | null>(null);
   const [rawSource, setRawSource] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
-  async function runSearch() {
-    if (!query.trim()) return;
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
+    }
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, []);
+
+  async function runSearch(term = query) {
+    const value = term.trim();
+    if (!value) return;
+    setQuery(value);
     setLoading(true);
     try {
-      const response = await api.skillsFind(query.trim());
+      const response = await api.skillsFind(value);
       setResults(response.results);
       setRawOutput(response.rawOutput);
       setSelected(response.results[0] ?? null);
@@ -48,106 +71,177 @@ export function SearchView({ api, canMutate, t, onCommand, onPrepareInstall }: S
   function prepareRaw() {
     const source = rawSource.trim();
     if (!source) return;
-    onPrepareInstall({ source, skillNames: inferSkillName(source) ? [inferSkillName(source)] : [] });
+    const name = inferSkillName(source);
+    onPrepareInstall({ source, skillNames: name ? [name] : [] });
   }
 
-  return (
-    <div className="page-stack">
-      <section className="page-header">
-        <div>
-          <h1>{t("search.title")}</h1>
-          <p>{t("search.subtitle")}</p>
-        </div>
-      </section>
+  function handleListKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const buttons = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>("button.row--result"),
+    );
+    const active = document.activeElement as HTMLButtonElement | null;
+    const index = active ? buttons.indexOf(active) : -1;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      buttons[Math.min(index + 1, buttons.length - 1)]?.focus();
+    } else {
+      event.preventDefault();
+      if (index <= 0) inputRef.current?.focus();
+      else buttons[index - 1]?.focus();
+    }
+  }
 
-      <section className="section-panel">
-        <div className="search-row">
+  const hasResults = results.length > 0;
+
+  return (
+    <div className="view">
+      <header className="view-header">
+        <div className="view-header__text">
+          <h1 className="view-title">{t("search.title")}</h1>
+          <p className="view-subtitle">{t("search.subtitle")}</p>
+        </div>
+      </header>
+
+      <div className="search-bar">
+        <div className="search-field">
+          <SearchIcon size={15} />
           <input
+            ref={inputRef}
+            className="input"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") void runSearch();
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void runSearch();
+              } else if (event.key === "ArrowDown" && hasResults) {
+                event.preventDefault();
+                listRef.current?.querySelector<HTMLButtonElement>("button.row--result")?.focus();
+              }
             }}
             placeholder={t("search.placeholder")}
             aria-label={t("search.title")}
+            spellCheck={false}
           />
-          <button className="button button--primary" type="button" onClick={() => void runSearch()} disabled={loading || !query.trim()}>
-            <SearchIcon size={15} />
-            {loading ? t("common.running") : t("common.search")}
-          </button>
+          {query ? (
+            <button
+              className="icon-btn search-field__clear"
+              type="button"
+              onClick={() => {
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+              aria-label={t("common.none")}
+            >
+              <X size={13} />
+            </button>
+          ) : null}
         </div>
-      </section>
+        <button
+          className="btn btn--primary"
+          type="button"
+          onClick={() => void runSearch()}
+          disabled={loading || !query.trim()}
+        >
+          <SearchIcon size={14} />
+          {loading ? t("common.running") : t("common.search")}
+        </button>
+      </div>
 
-      <section className="section-panel">
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{t("common.skill")}</th>
-                <th>{t("common.source")}</th>
-                <th>{t("common.description")}</th>
-                <th>{t("common.actions")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {results.map((result) => (
-                <tr key={result.id} className={selected?.id === result.id ? "is-selected" : ""}>
-                  <td>
-                    <strong>{result.name}</strong>
-                    <div className="tag-row">{result.tags?.map((tag) => <span key={tag}>{tag}</span>)}</div>
-                  </td>
-                  <td>
-                    <span className="source-cell">
-                      <code>{result.source}</code>
-                      {result.installHint ? (
-                        <button
-                          className="button button--ghost button--icon"
-                          type="button"
-                          title={t("search.openLink")}
-                          aria-label={t("search.openLink")}
-                          onClick={() => void openUrl(result.installHint!)}
-                        >
-                          <ExternalLink size={13} />
-                        </button>
-                      ) : null}
-                    </span>
-                  </td>
-                  <td>{result.description}</td>
-                  <td>
-                    <button className="button button--secondary" type="button" onClick={() => prepareSelected(result)} disabled={!canMutate}>
-                      <Download size={15} />
-                      {t("search.openInstallWizard")}
-                    </button>
-                  </td>
-                </tr>
+      {hasResults ? (
+        <Group title={t("search.resultsCount", { count: results.length })}>
+          <div onKeyDown={handleListKeyDown} ref={listRef}>
+            {results.map((result) => (
+              <button
+                key={result.id}
+                type="button"
+                className={`row row--result ${selected?.id === result.id ? "is-selected" : ""}`}
+                onFocus={() => setSelected(result)}
+                onClick={() => prepareSelected(result)}
+                disabled={!canMutate}
+              >
+                <span className="row__icon">
+                  <IconTile text={monogram(result.name)} large />
+                </span>
+                <span className="row__text">
+                  <span className="row__title">
+                    {result.name}
+                    {result.tags?.slice(0, 3).map((tag) => (
+                      <span className="tag" key={tag}>
+                        {tag}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="row__sub mono">{result.source}</span>
+                  <span className="row__desc">{result.description}</span>
+                </span>
+                <span className="row__cta">
+                  <span className="btn btn--secondary btn--sm">
+                    <Download size={12} />
+                    {t("common.install")}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </Group>
+      ) : (
+        <EmptyState
+          icon={SearchIcon}
+          title={t("search.emptyTitle")}
+          text={rawOutput ? t("search.noResults") : t("search.emptyQuery")}
+          actions={
+            <div className="search-examples">
+              {t("search.examples")}
+              {EXAMPLES.map((example) => (
+                <button
+                  key={example}
+                  className="chip"
+                  type="button"
+                  onClick={() => void runSearch(example)}
+                >
+                  {example}
+                </button>
               ))}
-              {results.length === 0 ? (
-                <tr>
-                  <td colSpan={4}>
-                    <div className="empty-state compact">{rawOutput ? t("search.noResults") : t("search.emptyQuery")}</div>
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </section>
+            </div>
+          }
+        />
+      )}
 
-      <section className="section-panel">
-        <details open={Boolean(rawOutput)}>
-          <summary>{t("common.rawOutput")}</summary>
+      <details className="disclosure" open={Boolean(rawOutput)}>
+        <summary className="disclosure__summary">
+          <span className="disclosure__chevron">›</span>
+          {t("common.rawOutput")}
+        </summary>
+        <div className="disclosure__body">
           <pre className="code-block">{formatTerminalOutput(rawOutput, t("common.none"))}</pre>
-        </details>
-        <div className="raw-install">
-          <label className="field-stack">
-            {t("search.rawSource")}
-            <input value={rawSource} onChange={(event) => setRawSource(event.target.value)} placeholder="org/repo 或 https://github.com/org/repo" />
+        </div>
+      </details>
+
+      <Group title={t("search.rawGroup")}>
+        <div className="search-raw">
+          <label className="field">
+            <span className="field__label">{t("search.rawSource")}</span>
+            <input
+              className="input input--mono"
+              value={rawSource}
+              onChange={(event) => setRawSource(event.target.value)}
+              placeholder="org/repo 或 https://github.com/org/repo"
+              spellCheck={false}
+            />
           </label>
-          <button className="button button--secondary" type="button" onClick={prepareRaw} disabled={!canMutate || !rawSource.trim()}>
+          <button
+            className="btn btn--secondary"
+            type="button"
+            onClick={prepareRaw}
+            disabled={!canMutate || !rawSource.trim()}
+          >
             {t("search.useRaw")}
           </button>
+          {rawSource ? <CopyButton t={t} label={t("common.copy")} value={rawSource} /> : null}
         </div>
-      </section>
+      </Group>
     </div>
   );
 }

@@ -1,10 +1,12 @@
+import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { createAppUpdateApi } from "./api/appUpdate";
 import { buildInstallArgs, buildRemoveArgs, buildUpdateArgs, createSkillsApi } from "./api/skills";
 import { AppShell } from "./components/AppShell";
-import { CommandLog, type CommandLogFocus } from "./components/CommandLog";
+import { CommandDrawer, type CommandLogFocus } from "./components/CommandDrawer";
 import { ConfirmDialog, type ConfirmDialogState } from "./components/ConfirmDialog";
+import { Sheet } from "./components/Sheet";
 import { SkillPreviewDialog, type SkillPreviewState } from "./components/SkillPreviewDialog";
 import { createTranslator, getInitialLocale, persistLocale } from "./i18n";
 import type {
@@ -130,7 +132,10 @@ export default function App() {
   const [agentCatalog, setAgentCatalog] = useState<AgentCatalogResponse>(initialAgentCatalog);
   const [installDefaults, setInstallDefaults] = useState<InstallDefaultsResponse>(initialInstallDefaults);
   const [agentMetadataLoading, setAgentMetadataLoading] = useState(false);
-  const [installDraft, setInstallDraft] = useState<InstallDraft | null>(null);
+  const [installSheet, setInstallSheet] = useState<{ open: boolean; draft: InstallDraft | null }>({
+    open: false,
+    draft: null,
+  });
   const [appUpdate, setAppUpdate] = useState<AppUpdateState>(initialAppUpdateState);
   const installedRequestId = useRef(0);
   const updateProxyUrlRef = useRef<string | undefined>(settings.updateProxyUrl?.trim() || undefined);
@@ -398,6 +403,7 @@ export default function App() {
           const response = await api.skillsAdd({ ...request, commandId: pendingCommand.id });
           replaceCommand(pendingCommand.id, response.command);
           await loadInstalled(request.scope, [], request.projectPath);
+          setInstallSheet((current) => ({ ...current, open: false }));
         } finally {
           setMutationBusy(false);
         }
@@ -406,7 +412,12 @@ export default function App() {
   }
 
   function requestRemove(skill: SkillRecord) {
-    const request = { skillName: skill.name, agents: skill.agents, scope: skill.scope };
+    const request = {
+      skillName: skill.name,
+      agents: skill.agents,
+      scope: skill.scope,
+      projectPath: skill.scope === "project" ? loadLastProjectPath() || undefined : undefined,
+    };
     const args = buildRemoveArgs(request);
     setConfirmState({
       title: t("confirm.removeTitle"),
@@ -437,7 +448,12 @@ export default function App() {
   }
 
   function requestUpdate(skill: SkillRecord) {
-    const request = { skillName: skill.name, agents: skill.agents, scope: skill.scope };
+    const request = {
+      skillName: skill.name,
+      agents: skill.agents,
+      scope: skill.scope,
+      projectPath: skill.scope === "project" ? loadLastProjectPath() || undefined : undefined,
+    };
     const args = buildUpdateArgs(request);
     setConfirmState({
       title: t("confirm.updateTitle"),
@@ -470,21 +486,100 @@ export default function App() {
     setPreviewState(null);
   }
 
-  async function handlePreviewSkill(skill: SkillRecord) {
-    setPreviewState({ skillName: skill.name, content: null, loading: true });
+  async function loadPreviewFile(skillPath: string, relativePath: string) {
+    setPreviewState((current) =>
+      current && current.path === skillPath
+        ? {
+            ...current,
+            selectedPath: relativePath,
+            file: { path: relativePath, content: null, loading: true },
+          }
+        : current,
+    );
     try {
-      const content = await api.readSkillContent(skill.source);
-      setPreviewState({ skillName: skill.name, content, loading: false });
-    } catch (err) {
-      setPreviewState({ skillName: skill.name, content: null, loading: false, error: String(err) });
+      const content = await api.readSkillFile(skillPath, relativePath);
+      setPreviewState((current) =>
+        current && current.path === skillPath && current.selectedPath === relativePath
+          ? { ...current, file: { path: relativePath, content, loading: false } }
+          : current,
+      );
+    } catch (error) {
+      setPreviewState((current) =>
+        current && current.path === skillPath && current.selectedPath === relativePath
+          ? {
+              ...current,
+              file: {
+                path: relativePath,
+                content: null,
+                loading: false,
+                error: errorMessage(error),
+              },
+            }
+          : current,
+      );
     }
+  }
+
+  async function handlePreviewSkill(skill: SkillRecord) {
+    setPreviewState({
+      skillName: skill.name,
+      path: skill.source,
+      rootName: skill.name,
+      entries: null,
+      truncated: false,
+      loading: true,
+      selectedPath: null,
+      file: null,
+    });
+    try {
+      const tree = await api.skillTree(skill.source);
+      setPreviewState((current) =>
+        current && current.path === skill.source
+          ? {
+              ...current,
+              entries: tree.entries,
+              rootName: tree.rootName,
+              truncated: tree.truncated,
+              loading: false,
+            }
+          : current,
+      );
+      const preferred =
+        tree.entries.find(
+          (entry) => !entry.isDirectory && entry.path.toLowerCase() === "skill.md",
+        ) ?? tree.entries.find((entry) => !entry.isDirectory);
+      if (preferred) await loadPreviewFile(skill.source, preferred.path);
+    } catch (error) {
+      setPreviewState((current) =>
+        current && current.path === skill.source
+          ? { ...current, loading: false, error: errorMessage(error) }
+          : current,
+      );
+    }
+  }
+
+  function selectPreviewFile(relativePath: string) {
+    if (!previewState) return;
+    void loadPreviewFile(previewState.path, relativePath);
   }
 
   const canMutate = environment.overall === "ready";
 
   function prepareInstall(draft: InstallDraft) {
-    setInstallDraft(draft);
-    setActiveView("install");
+    setInstallSheet({ open: true, draft });
+  }
+
+  function openInstallSheet() {
+    setInstallSheet((current) => ({ ...current, open: true }));
+  }
+
+  function closeInstallSheet() {
+    setInstallSheet((current) => ({ ...current, open: false }));
+  }
+
+  function openLog(commandId?: string) {
+    setLogFocus(commandId ? { commandId, filter: "all" } : null);
+    setLogOpen(true);
   }
 
   return (
@@ -492,17 +587,26 @@ export default function App() {
       <AppShell
         activeView={activeView}
         environment={environment.overall}
-        locale={locale}
+        installedCount={installedSkills.length}
         agentCatalog={agentCatalog}
         agentMetadataLoading={agentMetadataLoading}
         appUpdate={appUpdate}
         logOpen={logOpen}
         t={t}
         onNavigate={setActiveView}
-        onLocaleChange={setLocale}
+        onOpenInstall={openInstallSheet}
         onToggleLog={() => setLogOpen((current) => !current)}
+        drawer={
+          <CommandDrawer
+            commands={commands}
+            open={logOpen}
+            focus={logFocus}
+            t={t}
+            onToggle={() => setLogOpen((current) => !current)}
+          />
+        }
       >
-        <div style={activeView !== "dashboard" ? { display: "none" } : undefined}>
+        <div className={`view-pane ${activeView === "dashboard" ? "is-active" : ""}`}>
           <DashboardView
             environment={environment}
             installedCount={installedSkills.length}
@@ -511,14 +615,16 @@ export default function App() {
             installDefaults={installDefaults}
             agentMetadataLoading={agentMetadataLoading}
             recentCommands={commands}
+            appUpdate={appUpdate}
             t={t}
             onRecheck={() => void checkEnvironment()}
             onReloadAgents={() => void loadAgentMetadata()}
-            onNavigate={setActiveView}
+            onCheckAppUpdate={() => void checkAppUpdate()}
+            onOpenLog={openLog}
           />
         </div>
 
-        <div style={activeView !== "search" ? { display: "none" } : undefined}>
+        <div className={`view-pane ${activeView === "search" ? "is-active" : ""}`}>
           <SearchView
             api={api}
             canMutate={canMutate}
@@ -528,7 +634,7 @@ export default function App() {
           />
         </div>
 
-        <div style={activeView !== "installed" ? { display: "none" } : undefined}>
+        <div className={`view-pane ${activeView === "installed" ? "is-active" : ""}`}>
           <InstalledView
             skills={installedSkills}
             rawOutput={installedRawOutput}
@@ -542,23 +648,11 @@ export default function App() {
             onRemove={requestRemove}
             onUpdate={requestUpdate}
             onPreview={handlePreviewSkill}
+            onOpenInstall={openInstallSheet}
           />
         </div>
 
-        <div style={activeView !== "install" ? { display: "none" } : undefined}>
-          <InstallView
-            draft={installDraft}
-            agentCatalog={agentCatalog}
-            installDefaults={installDefaults}
-            agentMetadataLoading={agentMetadataLoading}
-            canMutate={canMutate}
-            t={t}
-            onReloadAgents={() => void loadAgentMetadata()}
-            onInstall={requestInstall}
-          />
-        </div>
-
-        <div style={activeView !== "settings" ? { display: "none" } : undefined}>
+        <div className={`view-pane ${activeView === "settings" ? "is-active" : ""}`}>
           <SettingsView
             locale={locale}
             settings={settings}
@@ -576,15 +670,45 @@ export default function App() {
         </div>
       </AppShell>
 
-      <CommandLog
-        commands={commands}
-        open={logOpen}
-        focus={logFocus}
-        t={t}
-        onToggle={() => setLogOpen((current) => !current)}
-      />
+      <Sheet
+        open={installSheet.open}
+        title={t("install.title")}
+        subtitle={t("install.sheetSubtitle")}
+        size="md"
+        closeLabel={t("common.close")}
+        onClose={closeInstallSheet}
+        actions={
+          <button
+            className="icon-btn"
+            type="button"
+            onClick={() => void loadAgentMetadata()}
+            disabled={agentMetadataLoading}
+            aria-label={t("dashboard.reloadAgents")}
+            title={t("dashboard.reloadAgents")}
+          >
+            <RefreshCw size={14} className={agentMetadataLoading ? "spin" : ""} />
+          </button>
+        }
+      >
+        <InstallView
+          draft={installSheet.draft}
+          agentCatalog={agentCatalog}
+          installDefaults={installDefaults}
+          agentMetadataLoading={agentMetadataLoading}
+          canMutate={canMutate}
+          t={t}
+          onInstall={requestInstall}
+          onCancel={closeInstallSheet}
+        />
+      </Sheet>
+
       <ConfirmDialog state={confirmState} t={t} busy={mutationBusy} onClose={closeConfirm} />
-      <SkillPreviewDialog state={previewState} t={t} onClose={closePreview} />
+      <SkillPreviewDialog
+        state={previewState}
+        t={t}
+        onClose={closePreview}
+        onSelectFile={selectPreviewFile}
+      />
     </>
   );
 }

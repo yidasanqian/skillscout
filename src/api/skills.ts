@@ -10,6 +10,7 @@ import type {
   SkillsFindResponse,
   SkillsListResponse,
   SkillsMutationResponse,
+  SkillTreeResponse,
   SkillUpdateRequest,
 } from "../types";
 import { invoke } from "@tauri-apps/api/core";
@@ -26,7 +27,8 @@ export interface SkillsApi {
   skillsRemove(request: SkillRemoveRequest): Promise<SkillsMutationResponse>;
   skillsUpdate(request: SkillUpdateRequest): Promise<SkillsMutationResponse>;
   checkSymlinkPaths(paths: string[]): Promise<string[]>;
-  readSkillContent(path: string): Promise<string>;
+  skillTree(path: string): Promise<SkillTreeResponse>;
+  readSkillFile(path: string, relativePath: string): Promise<string>;
 }
 
 function getNpxBinaryName() {
@@ -160,8 +162,11 @@ function createTauriSkillsApi(): SkillsApi {
     checkSymlinkPaths(paths) {
       return invokeTauri<string[]>("check_symlink_paths", { paths });
     },
-    readSkillContent(path) {
-      return invokeTauri<string>("read_skill_content", { path });
+    skillTree(path) {
+      return invokeTauri<SkillTreeResponse>("skill_tree", { path });
+    },
+    readSkillFile(path, relativePath) {
+      return invokeTauri<string>("read_skill_file", { path, relativePath });
     },
   };
 }

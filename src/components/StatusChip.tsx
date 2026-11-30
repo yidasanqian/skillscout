@@ -1,4 +1,5 @@
 import type { CommandStatus, EnvironmentOverall } from "../types";
+import { StatusDot } from "./StatusDot";
 
 type StatusValue = CommandStatus | EnvironmentOverall | "ok" | "warning" | "danger";
 
@@ -8,5 +9,10 @@ interface StatusChipProps {
 }
 
 export function StatusChip({ value, label }: StatusChipProps) {
-  return <span className={`status-chip status-chip--${value}`}>{label}</span>;
+  return (
+    <span className="status-chip">
+      <StatusDot value={value} />
+      {label}
+    </span>
+  );
 }

@@ -10,7 +10,7 @@ use std::{
     collections::HashSet,
     env, fs,
     io::{BufRead, BufReader, Read},
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     process::{Command, Stdio},
     sync::{Arc, Mutex},
     thread,
@@ -19,12 +19,18 @@ use std::{
 use tauri::{AppHandle, Emitter};
 
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
+const SKILL_TREE_MAX_ENTRIES: usize = 600;
+const SKILL_TREE_MAX_DEPTH: usize = 6;
+const SKILL_FILE_MAX_BYTES: u64 = 512 * 1024;
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 const AGENT_CATALOG_SCRIPT: &str = r#"
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { pathToFileURL } = require('url');
+
+process.env.DO_NOT_TRACK = '1';
 
 function findSkillsPackageRoot() {
   const names = process.platform === 'win32' ? ['skills.cmd', 'skills.ps1', 'skills'] : ['skills'];
@@ -97,15 +103,16 @@ function splitTopLevelEntries(block) {
     while (index < block.length && /[\s,]/.test(block[index])) index++;
     if (index >= block.length) break;
     let keyStart = index;
+    let key;
     if (block[index] === '"' || block[index] === "'") {
       const quote = block[index++];
       keyStart = index;
       while (index < block.length && block[index] !== quote) index++;
-      var key = block.slice(keyStart, index);
+      key = block.slice(keyStart, index);
       index++;
     } else {
       while (index < block.length && /[A-Za-z0-9_-]/.test(block[index])) index++;
-      var key = block.slice(keyStart, index);
+      key = block.slice(keyStart, index);
     }
     while (index < block.length && /[\s:]/.test(block[index])) index++;
     if (block[index] !== '{') break;
@@ -247,33 +254,110 @@ function detectionInfo(objectSource) {
 }
 
 function extractCoreDefaultAgents(source) {
-  const match = source.match(/const\s+defaultValues\s*=\s*\[([\s\S]*?)\]\.filter/);
+  const match = source.match(/const\s+defaultValues\s*=\s*\[([\s\S]*?)\]/);
   if (!match) return [];
   return Array.from(match[1].matchAll(/"([^"]+)"/g)).map((item) => item[1]);
 }
 
-const packageRoot = findSkillsPackageRoot();
-const packageJson = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
-const cliSource = fs.readFileSync(path.join(packageRoot, 'dist', 'cli.mjs'), 'utf8');
-const agentsBlock = extractBalanced(cliSource, 'const agents =');
-const agents = splitTopLevelEntries(agentsBlock).map(([id, objectSource]) => {
-  const projectSkillsDir = stringProp(objectSource, 'skillsDir');
-  const hidden = /showInUniversalList:\s*false/.test(objectSource);
-  const globalSkillsDir = evaluateExpression(rawProp(objectSource, 'globalSkillsDir'));
-  const detection = detectionInfo(objectSource);
-  return {
-    id,
-    displayName: stringProp(objectSource, 'displayName') || id,
-    projectSkillsDir,
-    globalSkillsDir,
-    isUniversal: projectSkillsDir === '.agents/skills' && !hidden,
-    hidden,
-    detectionStatus: detection.status,
-    detectionPaths: detection.paths
-  };
-});
+function readCatalogSource(packageRoot) {
+  const distDir = path.join(packageRoot, 'dist');
+  const candidates = [path.join(distDir, 'cli.mjs')];
+  const chunksDir = path.join(distDir, '_chunks');
+  if (fs.existsSync(chunksDir)) {
+    for (const entry of fs.readdirSync(chunksDir)) {
+      if (entry.endsWith('.mjs')) candidates.push(path.join(chunksDir, entry));
+    }
+  }
+  for (const file of candidates) {
+    if (!fs.existsSync(file)) continue;
+    const source = fs.readFileSync(file, 'utf8');
+    if (source.includes('const agents =')) return { source, file };
+  }
+  return null;
+}
 
-console.log(JSON.stringify({ agents, packagePath: packageRoot, version: packageJson.version, coreDefaultAgents: extractCoreDefaultAgents(cliSource) }));
+function hiddenAgentIds(source) {
+  const ids = new Set();
+  let block = '';
+  try {
+    block = extractBalanced(source, 'const agents =');
+  } catch {
+    return ids;
+  }
+  for (const [id, objectSource] of splitTopLevelEntries(block)) {
+    if (/(?:showInUniversalList|showInUniversalPrompt):\s*false/.test(objectSource)) ids.add(id);
+  }
+  return ids;
+}
+
+function parseCatalogFromSource(source) {
+  const agentsBlock = extractBalanced(source, 'const agents =');
+  return splitTopLevelEntries(agentsBlock).map(([id, objectSource]) => {
+    const projectSkillsDir = stringProp(objectSource, 'skillsDir');
+    const hidden = /(?:showInUniversalList|showInUniversalPrompt):\s*false/.test(objectSource);
+    const globalSkillsDir = evaluateExpression(rawProp(objectSource, 'globalSkillsDir'));
+    const detection = detectionInfo(objectSource);
+    return {
+      id,
+      displayName: stringProp(objectSource, 'displayName') || id,
+      projectSkillsDir,
+      globalSkillsDir,
+      isUniversal: projectSkillsDir === '.agents/skills' && !hidden,
+      hidden,
+      detectionStatus: detection.status,
+      detectionPaths: detection.paths,
+    };
+  });
+}
+
+async function loadCatalogFromApi(packageRoot, source) {
+  const entry = path.join(packageRoot, 'dist', 'index.mjs');
+  if (!fs.existsSync(entry)) return null;
+  const module = await import(pathToFileURL(entry).href);
+  if (typeof module.getSupportedAgents !== 'function') return null;
+  const supported = module.getSupportedAgents();
+  let detected = new Set();
+  if (typeof module.detectAgents === 'function') {
+    try {
+      const result = await module.detectAgents({ cwd: home, telemetry: false });
+      detected = new Set((result && result.agents ? result.agents : []).map((agent) => agent.id));
+    } catch {}
+  }
+  const hidden = source ? hiddenAgentIds(source) : new Set();
+  return supported.map((agent) => ({
+    id: agent.id,
+    displayName: agent.name || agent.id,
+    projectSkillsDir: agent.projectSkillsDir || '',
+    globalSkillsDir: agent.globalSkillsDir || null,
+    isUniversal: Boolean(agent.universal),
+    hidden: hidden.has(agent.id),
+    detectionStatus: detected.has(agent.id) ? 'detected' : 'missing',
+    detectionPaths: [],
+  }));
+}
+
+async function main() {
+  const packageRoot = findSkillsPackageRoot();
+  const packageJson = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
+  const catalogSource = readCatalogSource(packageRoot);
+  let agents = null;
+  try {
+    agents = await loadCatalogFromApi(packageRoot, catalogSource && catalogSource.source);
+  } catch {
+    agents = null;
+  }
+  if (!agents || agents.length === 0) {
+    if (!catalogSource) throw new Error(`Unable to locate the official skills agent catalog in ${packageRoot}`);
+    agents = parseCatalogFromSource(catalogSource.source);
+  }
+  const coreDefaultAgents = catalogSource ? extractCoreDefaultAgents(catalogSource.source) : [];
+  console.log(JSON.stringify({ agents, packagePath: packageRoot, version: packageJson.version, coreDefaultAgents }));
+}
+
+main().catch((error) => {
+  console.error(error && error.stack ? error.stack : String(error));
+  process.exit(1);
+});
 "#;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -403,6 +487,7 @@ struct SkillRemoveRequest {
     skill_name: String,
     agents: Vec<String>,
     scope: Scope,
+    project_path: Option<String>,
     command_id: Option<String>,
 }
 
@@ -412,6 +497,7 @@ struct SkillUpdateRequest {
     skill_name: String,
     agents: Vec<String>,
     scope: Scope,
+    project_path: Option<String>,
     command_id: Option<String>,
 }
 
@@ -500,7 +586,8 @@ fn main() {
             skills_update,
             run_skills_raw,
             check_symlink_paths,
-            read_skill_content
+            skill_tree,
+            read_skill_file
         ])
         .run(tauri::generate_context!())
         .expect("failed to run SkillScout");
@@ -562,14 +649,171 @@ async fn run_skills_raw(args: Vec<String>) -> Result<CommandResult, String> {
         .map_err(|error| error.to_string())?
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SkillTreeEntry {
+    path: String,
+    name: String,
+    is_directory: bool,
+    size: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SkillTreeResponse {
+    root_name: String,
+    entries: Vec<SkillTreeEntry>,
+    truncated: bool,
+}
+
 #[tauri::command]
-async fn read_skill_content(path: String) -> Result<String, String> {
-    run_blocking(move || {
-        let skill_path = Path::new(&path).join("SKILL.md");
-        fs::read_to_string(&skill_path)
-            .map_err(|e| format!("Failed to read {}: {}", skill_path.display(), e))
+async fn skill_tree(path: String) -> Result<SkillTreeResponse, String> {
+    run_blocking(move || skill_tree_blocking(path)).await
+}
+
+#[tauri::command]
+async fn read_skill_file(path: String, relative_path: String) -> Result<String, String> {
+    run_blocking(move || read_skill_file_blocking(path, relative_path)).await
+}
+
+fn skill_tree_blocking(path: String) -> Result<SkillTreeResponse, String> {
+    let root = fs::canonicalize(&path)
+        .map_err(|error| format!("Failed to open skill directory: {error}"))?;
+    if !root.is_dir() {
+        return Err("Skill path is not a directory".to_string());
+    }
+
+    let root_name = root
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| path.clone());
+
+    let mut entries = Vec::new();
+    let complete = collect_skill_entries(&root, &root, 0, &mut entries);
+
+    Ok(SkillTreeResponse {
+        root_name,
+        entries,
+        truncated: !complete,
     })
-    .await
+}
+
+fn collect_skill_entries(
+    root: &Path,
+    current: &Path,
+    depth: usize,
+    entries: &mut Vec<SkillTreeEntry>,
+) -> bool {
+    if depth > SKILL_TREE_MAX_DEPTH {
+        return false;
+    }
+
+    let reader = match fs::read_dir(current) {
+        Ok(reader) => reader,
+        Err(_) => return true,
+    };
+
+    let mut children = reader
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .collect::<Vec<_>>();
+    children.sort_by_key(|child| {
+        let is_dir = fs::symlink_metadata(child)
+            .map(|metadata| metadata.is_dir())
+            .unwrap_or(false);
+        let name = child
+            .file_name()
+            .map(|name| name.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        (if is_dir { 0 } else { 1 }, name)
+    });
+
+    for child in children {
+        if entries.len() >= SKILL_TREE_MAX_ENTRIES {
+            return false;
+        }
+
+        let name = match child.file_name() {
+            Some(name) => name.to_string_lossy().to_string(),
+            None => continue,
+        };
+        if matches!(
+            name.as_str(),
+            ".git" | "node_modules" | ".DS_Store" | "Thumbs.db"
+        ) {
+            continue;
+        }
+
+        let metadata = match fs::symlink_metadata(&child) {
+            Ok(metadata) => metadata,
+            Err(_) => continue,
+        };
+        if metadata.file_type().is_symlink() {
+            continue;
+        }
+
+        let relative = child
+            .strip_prefix(root)
+            .unwrap_or(&child)
+            .to_string_lossy()
+            .replace('\\', "/");
+
+        if metadata.is_dir() {
+            entries.push(SkillTreeEntry {
+                path: relative,
+                name,
+                is_directory: true,
+                size: 0,
+            });
+            if !collect_skill_entries(root, &child, depth + 1, entries) {
+                return false;
+            }
+        } else if metadata.is_file() {
+            entries.push(SkillTreeEntry {
+                path: relative,
+                name,
+                is_directory: false,
+                size: metadata.len(),
+            });
+        }
+    }
+
+    true
+}
+
+fn read_skill_file_blocking(path: String, relative_path: String) -> Result<String, String> {
+    let root = fs::canonicalize(&path)
+        .map_err(|error| format!("Failed to open skill directory: {error}"))?;
+    let relative = Path::new(&relative_path);
+    if relative.is_absolute()
+        || relative
+            .components()
+            .any(|component| matches!(component, Component::ParentDir | Component::RootDir))
+    {
+        return Err("File path must stay inside the skill directory".to_string());
+    }
+
+    let target = fs::canonicalize(root.join(relative))
+        .map_err(|error| format!("Failed to open file: {error}"))?;
+    if !target.starts_with(&root) {
+        return Err("File path must stay inside the skill directory".to_string());
+    }
+
+    let metadata =
+        fs::metadata(&target).map_err(|error| format!("Failed to read file metadata: {error}"))?;
+    if !metadata.is_file() {
+        return Err("Path is not a file".to_string());
+    }
+    if metadata.len() > SKILL_FILE_MAX_BYTES {
+        return Err(format!(
+            "File is larger than {} KB and cannot be previewed",
+            SKILL_FILE_MAX_BYTES / 1024
+        ));
+    }
+
+    let bytes = fs::read(&target).map_err(|error| format!("Failed to read file: {error}"))?;
+    String::from_utf8(bytes).map_err(|_| "File is not UTF-8 text".to_string())
 }
 
 #[tauri::command]
@@ -983,15 +1227,28 @@ fn project_cwd_for_list_scope(
 fn skills_remove_blocking(app: AppHandle, request: SkillRemoveRequest) -> SkillsMutationResponse {
     let args = build_remove_args(&request);
     let agents = normalize_agents(&request.agents);
+    let project_cwd = match project_cwd_for_scope(
+        &request.scope,
+        request.project_path.as_deref(),
+        "Project remove",
+    ) {
+        Ok(path) => path,
+        Err(error) => {
+            return SkillsMutationResponse {
+                affected: Vec::new(),
+                command: failed_command_result(args, error),
+            };
+        }
+    };
 
     let mut command = run_command_with_cwd_and_stream(
         args,
         None,
-        None,
+        project_cwd.as_deref(),
         request.command_id.as_deref(),
         Some(&app),
     );
-    remove_unlinked_skill(&request, &mut command, app);
+    remove_unlinked_skill(&request, &mut command, app, project_cwd.as_deref());
     let affected = vec![SkillRecord {
         id: format!("{}:{:?}", request.skill_name, request.scope),
         name: request.skill_name,
@@ -1009,10 +1266,11 @@ fn remove_unlinked_skill(
     request: &SkillRemoveRequest,
     command: &mut CommandResult,
     app: AppHandle,
+    project_cwd: Option<&Path>,
 ) {
     if request.agents.is_empty()
         || !matches!(command.status, CommandStatus::Success)
-        || !skill_has_no_linked_agents(request, None)
+        || !skill_has_no_linked_agents(request, project_cwd)
     {
         return;
     }
@@ -1021,7 +1279,7 @@ fn remove_unlinked_skill(
     let cleanup = run_command_with_cwd_and_stream(
         args,
         None,
-        None,
+        project_cwd,
         request.command_id.as_deref(),
         Some(&app),
     );
@@ -1098,11 +1356,24 @@ fn format_command_for_output(command: &str, args: &[String]) -> String {
 fn skills_update_blocking(app: AppHandle, request: SkillUpdateRequest) -> SkillsMutationResponse {
     let args = build_update_args(&request);
     let agents = normalize_agents(&request.agents);
+    let project_cwd = match project_cwd_for_scope(
+        &request.scope,
+        request.project_path.as_deref(),
+        "Project update",
+    ) {
+        Ok(path) => path,
+        Err(error) => {
+            return SkillsMutationResponse {
+                affected: Vec::new(),
+                command: failed_command_result(args, error),
+            };
+        }
+    };
 
     let command = run_command_with_cwd_and_stream(
         args,
         None,
-        None,
+        project_cwd.as_deref(),
         request.command_id.as_deref(),
         Some(&app),
     );
@@ -1520,7 +1791,7 @@ fn parse_skill_record(
     agents: &[String],
 ) -> Option<SkillRecord> {
     let name = string_field(item, &["name", "skill", "id", "title"])?;
-    let source = string_field(item, &["source", "repo", "repository", "package", "path"])
+    let source = string_field(item, &["path", "source", "repo", "repository", "package"])
         .unwrap_or_default();
     let description = string_field(item, &["description", "summary"]);
     let updated_at = string_field(
@@ -1921,6 +2192,50 @@ mod tests {
         assert_eq!(skills_subcommand(&args), Some("update"));
     }
 
+    #[test]
+    fn skill_tree_lists_files_and_read_file_stays_inside_root() {
+        let dir = env::temp_dir().join(format!("skillscout-tree-test-{}", command_id()));
+        let scripts = dir.join("scripts");
+        fs::create_dir_all(&scripts).unwrap();
+        fs::write(dir.join("SKILL.md"), "# skill\n").unwrap();
+        fs::write(dir.join("LICENSE.txt"), "license\n").unwrap();
+        fs::write(scripts.join("run.py"), "print('hi')\n").unwrap();
+
+        let outside = env::temp_dir().join(format!("skillscout-outside-{}.txt", command_id()));
+        fs::write(&outside, "outside").unwrap();
+
+        let tree = skill_tree_blocking(dir.to_string_lossy().to_string()).unwrap();
+        let paths = tree
+            .entries
+            .iter()
+            .map(|entry| entry.path.as_str())
+            .collect::<Vec<_>>();
+        assert!(paths.contains(&"SKILL.md"));
+        assert!(paths.contains(&"LICENSE.txt"));
+        assert!(paths.contains(&"scripts"));
+        assert!(paths.contains(&"scripts/run.py"));
+        assert!(!tree.truncated);
+
+        let root = dir.to_string_lossy().to_string();
+        assert_eq!(
+            read_skill_file_blocking(root.clone(), "SKILL.md".to_string()).unwrap(),
+            "# skill\n"
+        );
+        assert_eq!(
+            read_skill_file_blocking(root.clone(), "scripts/run.py".to_string()).unwrap(),
+            "print('hi')\n"
+        );
+        assert!(read_skill_file_blocking(
+            root.clone(),
+            format!("../{}", outside.file_name().unwrap().to_string_lossy())
+        )
+        .is_err());
+        assert!(read_skill_file_blocking(root, outside.to_string_lossy().to_string()).is_err());
+
+        fs::remove_dir_all(dir).unwrap();
+        let _ = fs::remove_file(outside);
+    }
+
     fn normalize_path_for_test(path: &str) -> String {
         path.replace('\\', "/")
     }
@@ -2030,6 +2345,23 @@ mod tests {
     }
 
     // ── parse_list_output ────────────────────────────────────────────────────
+
+    #[test]
+    fn parse_list_output_prefers_install_path_over_repo_source() {
+        let output = r#"[{
+            "name": "frontend-design",
+            "path": "C:\\project\\.claude\\skills\\frontend-design",
+            "source": "anthropics/skills",
+            "scope": "project"
+        }]"#;
+
+        let skills = parse_list_output(output, &Scope::Project, &[]).unwrap();
+
+        assert_eq!(
+            skills[0].source,
+            "C:\\project\\.claude\\skills\\frontend-design"
+        );
+    }
 
     #[test]
     fn parse_list_output_skills_wrapper() {
@@ -2429,6 +2761,7 @@ mod tests {
             skill_name: "documentation-writer".to_string(),
             agents: vec![],
             scope: Scope::Global,
+            project_path: None,
             command_id: None,
         };
         let args = build_remove_args(&req);
@@ -2446,6 +2779,7 @@ mod tests {
             skill_name: "x".to_string(),
             agents: vec!["Claude Code".to_string()],
             scope: Scope::Global,
+            project_path: None,
             command_id: None,
         };
         let args = build_remove_args(&req);
@@ -2459,6 +2793,7 @@ mod tests {
             skill_name: "x".to_string(),
             agents: vec!["Claude Code".to_string()],
             scope: Scope::Global,
+            project_path: None,
             command_id: None,
         };
         let args = build_remove_args_with_agents(&req, false);
@@ -2474,6 +2809,7 @@ mod tests {
             skill_name: "x".to_string(),
             agents: vec![],
             scope: Scope::Project,
+            project_path: None,
             command_id: None,
         };
         let args = build_remove_args(&req);
@@ -2532,6 +2868,7 @@ mod tests {
             skill_name: "my-skill".to_string(),
             agents: vec!["cursor".to_string()],
             scope: Scope::Global,
+            project_path: None,
             command_id: None,
         };
         let args = build_update_args(&req);
@@ -2548,6 +2885,7 @@ mod tests {
             skill_name: "x".to_string(),
             agents: vec!["GitHub Copilot".to_string()],
             scope: Scope::Global,
+            project_path: None,
             command_id: None,
         };
         let args = build_update_args(&req);

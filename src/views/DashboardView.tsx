@@ -1,7 +1,29 @@
-import { ArrowRight, RefreshCw } from "lucide-react";
+import {
+  CircleAlert,
+  Cpu,
+  FolderTree,
+  LayoutGrid,
+  ListChecks,
+  Package,
+  PackageSearch,
+  RefreshCw,
+  ScanEye,
+  Tag,
+  Terminal,
+} from "lucide-react";
+import { formatCommand } from "../api/skills";
+import { IconTile } from "../components/IconTile";
+import { Group, Row } from "../components/Panel";
+import { StatusDot } from "../components/StatusDot";
+import { CopyButton } from "../components/CopyButton";
 import type { TFunction } from "../i18n";
-import type { AgentCatalogResponse, CommandResult, EnvironmentCheck, EnvironmentStatus, InstallDefaultsResponse, ViewId } from "../types";
-import { StatusChip } from "../components/StatusChip";
+import type {
+  AgentCatalogResponse,
+  AppUpdateState,
+  CommandResult,
+  EnvironmentStatus,
+  InstallDefaultsResponse,
+} from "../types";
 
 interface DashboardViewProps {
   environment: EnvironmentStatus;
@@ -11,35 +33,12 @@ interface DashboardViewProps {
   installDefaults: InstallDefaultsResponse;
   agentMetadataLoading: boolean;
   recentCommands: CommandResult[];
+  appUpdate: AppUpdateState;
   t: TFunction;
   onRecheck: () => void;
   onReloadAgents: () => void;
-  onNavigate: (view: ViewId) => void;
-}
-
-function EnvironmentCard({ check }: { check: EnvironmentCheck }) {
-  return (
-    <div className="metric-card">
-      <span>{check.name}</span>
-      <strong>{check.ok ? "OK" : "Missing"}</strong>
-      <small>{check.detail}</small>
-    </div>
-  );
-}
-
-function environmentCopy(status: EnvironmentStatus, t: TFunction) {
-  if (status.overall === "ready") return t("dashboard.readyCopy");
-  if (status.overall === "missing") return t("dashboard.missingCopy");
-  return t("dashboard.partialCopy");
-}
-
-function catalogStatusText(
-  catalog: AgentCatalogResponse,
-  loading: boolean,
-  t: TFunction,
-) {
-  if (loading) return t("top.catalogLoading");
-  return catalog.packagePath ?? catalog.error ?? t("dashboard.catalogNotLoaded");
+  onCheckAppUpdate: () => void;
+  onOpenLog: (commandId?: string) => void;
 }
 
 export function DashboardView({
@@ -50,118 +49,190 @@ export function DashboardView({
   installDefaults,
   agentMetadataLoading,
   recentCommands,
+  appUpdate,
   t,
   onRecheck,
   onReloadAgents,
-  onNavigate,
+  onCheckAppUpdate,
+  onOpenLog,
 }: DashboardViewProps) {
-  const detectedCount = agentCatalog.agents.filter((agent) => agent.detectionStatus === "detected").length;
+  const detected = agentCatalog.agents.filter((agent) => agent.detectionStatus === "detected");
+  const updateBusy = appUpdate.phase === "checking";
+  const updateAvailable = appUpdate.phase === "available";
+  const envChecks = [environment.node, environment.npx, environment.skills];
+  const envIcons = [Cpu, Package, Terminal];
 
   return (
-    <div className="page-stack">
-      <section className="page-header">
-        <div>
-          <h1>{t("dashboard.title")}</h1>
-          <p>{t("dashboard.subtitle")}</p>
+    <div className="view">
+      <section className="about-hero">
+        <img className="about-hero__icon" src="/app-icon.png" width={56} height={56} alt="" />
+        <div className="about-hero__text">
+          <h1 className="about-hero__name">{t("app.name")}</h1>
+          <p className="about-hero__meta">
+            {t("about.version", { version: appUpdate.currentVersion ?? "—" })}
+            {updateAvailable
+              ? ` · ${t("top.updateAvailable", { version: appUpdate.info?.latestVersion ?? "-" })}`
+              : ""}
+          </p>
         </div>
-        <button className="button button--primary" type="button" onClick={onRecheck} disabled={checking}>
-          <RefreshCw size={15} className={checking ? "spin" : ""} />
-          {t("dashboard.recheck")}
-        </button>
-      </section>
-
-      <section className="section-panel">
-        <div className="section-panel__head">
-          <div>
-            <h2>{t("dashboard.cliVersion")}</h2>
-            <p>{environmentCopy(environment, t)}</p>
-          </div>
-          <StatusChip value={environment.overall} label={environment.overall} />
-        </div>
-        <div className="metric-grid">
-          <EnvironmentCard check={environment.node} />
-          <EnvironmentCard check={environment.npx} />
-          <EnvironmentCard check={environment.skills} />
-          <div className="metric-card">
-            <span>{t("dashboard.lastChecked")}</span>
-            <strong>{environment.version ?? t("dashboard.notChecked")}</strong>
-            <small>{environment.checkedAt ? new Date(environment.checkedAt).toLocaleString() : t("dashboard.notChecked")}</small>
-          </div>
+        <div className="about-hero__action">
+          <button
+            className="btn btn--secondary btn--sm"
+            type="button"
+            onClick={onCheckAppUpdate}
+            disabled={updateBusy}
+          >
+            <RefreshCw size={13} className={updateBusy ? "spin" : ""} />
+            {updateBusy ? t("settings.update.phase.checking") : t("settings.update.checkNow")}
+          </button>
         </div>
       </section>
 
-      <div className="two-column">
-        <section className="section-panel">
-          <div className="section-panel__head">
-            <div>
-              <h2>{t("dashboard.agentCatalog")}</h2>
-              <p>{catalogStatusText(agentCatalog, agentMetadataLoading, t)}</p>
-            </div>
-            <button className="button button--secondary" type="button" onClick={onReloadAgents} disabled={agentMetadataLoading}>
-              <RefreshCw size={15} className={agentMetadataLoading ? "spin" : ""} />
-              {t("dashboard.reloadAgents")}
-            </button>
-          </div>
-          <div className="metric-grid compact-metrics">
-            <div className="metric-card">
-              <span>{t("dashboard.catalogVersion")}</span>
-              <strong>{agentCatalog.version ?? "-"}</strong>
-              <small>{t("dashboard.catalogAgents", { count: agentCatalog.agents.length })}</small>
-            </div>
-            <div className="metric-card">
-              <span>{t("dashboard.detectedAgents")}</span>
-              <strong>{detectedCount}</strong>
-              <small>{installDefaults.detectedAgents.join(", ") || t("common.none")}</small>
-            </div>
-            <div className="metric-card">
-              <span>{t("dashboard.cliDefaults")}</span>
-              <strong>{installDefaults.needsAgentSelection ? t("install.needsAgentSelection") : installDefaults.defaultAgents.length}</strong>
-              <small>{installDefaults.defaultAgents.join(", ") || t("common.none")}</small>
-            </div>
-            <div className="metric-card">
-              <span>{t("dashboard.installedCount")}</span>
-              <strong>{installedCount}</strong>
-              <small>{t("installed.scopeOnlyHint")}</small>
-            </div>
-          </div>
-          <div className="action-row">
-            <button className="button button--secondary" type="button" onClick={() => onNavigate("search")}>
-              {t("dashboard.openSearch")}
-              <ArrowRight size={15} />
-            </button>
-            <button className="button button--secondary" type="button" onClick={() => onNavigate("installed")}>
-              {t("dashboard.openInstalled")}
-              <ArrowRight size={15} />
-            </button>
-          </div>
-        </section>
+      <Group
+        title={t("dashboard.cliVersion")}
+        note={environment.checkedAt
+          ? `${t("dashboard.lastChecked")}: ${new Date(environment.checkedAt).toLocaleTimeString()}`
+          : undefined}
+        action={
+          <button className="btn btn--plain btn--sm" type="button" onClick={onRecheck} disabled={checking}>
+            <RefreshCw size={13} className={checking ? "spin" : ""} />
+            {t("dashboard.recheck")}
+          </button>
+        }
+      >
+        {envChecks.map((check, index) => {
+          const Icon = envIcons[index];
+          return (
+            <Row
+              key={check.name}
+              icon={<IconTile icon={Icon} />}
+              title={check.name}
+              subtitle={check.detail}
+              value={
+                <>
+                  <StatusDot value={check.ok ? "success" : "danger"} />
+                  {check.ok ? t("top.ready") : t("top.missing")}
+                </>
+              }
+            />
+          );
+        })}
+        <Row
+          title={t("dashboard.installedCount")}
+          icon={<IconTile icon={PackageSearch} tone="accent" />}
+          value={installedCount}
+        />
+      </Group>
 
-        <section className="section-panel">
-          <h2>{t("dashboard.pathPreview")}</h2>
-          <div className="path-list">
-            {environment.pathPreview.map((path) => (
-              <code key={path}>{path}</code>
-            ))}
-          </div>
-        </section>
-      </div>
+      <Group
+        title={t("dashboard.agentCatalog")}
+        note={agentMetadataLoading ? t("top.catalogLoading") : agentCatalog.version ? `skills@${agentCatalog.version}` : ""}
+        action={
+          <button
+            className="btn btn--plain btn--sm"
+            type="button"
+            onClick={onReloadAgents}
+            disabled={agentMetadataLoading}
+          >
+            <RefreshCw size={13} className={agentMetadataLoading ? "spin" : ""} />
+            {t("dashboard.reloadAgents")}
+          </button>
+        }
+      >
+        <Row icon={<IconTile icon={Tag} />} title={t("dashboard.catalogVersion")} value={agentCatalog.version ?? "—"} />
+        <Row
+          icon={<IconTile icon={LayoutGrid} />}
+          title={t("settings.agentCount")}
+          value={agentCatalog.agents.length}
+        />
+        <Row
+          icon={<IconTile icon={ScanEye} />}
+          title={t("dashboard.detectedAgents")}
+          value={detected.length}
+          subtitle={detected.map((agent) => agent.displayName).join(", ") || t("common.none")}
+        />
+        <Row
+          icon={<IconTile icon={ListChecks} />}
+          title={t("dashboard.cliDefaults")}
+          value={installDefaults.defaultAgents.length}
+          subtitle={installDefaults.defaultAgents.join(", ") || t("common.none")}
+        />
+        {agentCatalog.packagePath ? (
+          <Row
+            icon={<IconTile icon={FolderTree} />}
+            title={t("settings.catalogPath")}
+            subtitle={<span className="mono">{agentCatalog.packagePath}</span>}
+          />
+        ) : agentCatalog.error ? (
+          <Row
+            icon={<IconTile icon={CircleAlert} tone="danger" />}
+            title={t("top.catalogError")}
+            subtitle={agentCatalog.error}
+          />
+        ) : null}
+      </Group>
 
-      <section className="section-panel">
-        <h2>{t("dashboard.recent")}</h2>
+      <Group
+        title={t("dashboard.recent")}
+        action={
+          <button className="btn btn--plain btn--sm" type="button" onClick={() => onOpenLog()}>
+            {t("dashboard.viewAll")}
+          </button>
+        }
+      >
         {recentCommands.length === 0 ? (
-          <div className="empty-state compact">{t("log.empty")}</div>
-        ) : (
-          <div className="recent-list">
-            {recentCommands.slice(0, 5).map((command) => (
-              <div className="recent-list__item" key={command.id}>
-                <StatusChip value={command.status} label={command.status} />
-                <code>{command.args.slice(0, 4).join(" ")}</code>
-                <span>{command.durationMs ? `${command.durationMs}ms` : ""}</span>
-              </div>
-            ))}
+          <div className="row">
+            <span className="row__text">
+              <span className="row__sub">{t("log.empty")}</span>
+            </span>
           </div>
+        ) : (
+          recentCommands.slice(0, 5).map((command) => (
+            <button
+              key={command.id}
+              type="button"
+              className="row row--button"
+              onClick={() => onOpenLog(command.id)}
+            >
+              <span className="row__icon">
+                <IconTile icon={Terminal} />
+              </span>
+              <span className="row__text">
+                <span className="row__title mono" title={formatCommand(command.args)}>
+                  {formatCommand(command.args)}
+                </span>
+              </span>
+              <span className="row__value">
+                <StatusDot value={command.status} />
+                {command.durationMs ? `${command.durationMs}ms` : t("common.running")}
+              </span>
+            </button>
+          ))
         )}
-      </section>
+      </Group>
+
+      <Group
+        title={t("dashboard.pathPreview")}
+        action={<CopyButton t={t} label={t("common.copy")} value={() => environment.pathPreview.join("\n")} />}
+      >
+        {environment.pathPreview.length === 0 ? (
+          <div className="row">
+            <span className="row__text">
+              <span className="row__sub">{t("common.none")}</span>
+            </span>
+          </div>
+        ) : (
+          environment.pathPreview.map((path) => (
+            <div className="row" key={path}>
+              <span className="row__text">
+                <span className="row__title mono" title={path}>
+                  {path}
+                </span>
+              </span>
+            </div>
+          ))
+        )}
+      </Group>
     </div>
   );
 }

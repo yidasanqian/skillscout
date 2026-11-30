@@ -1,9 +1,20 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { Download, FolderOpen, RefreshCw } from "lucide-react";
+import { AlertCircle, Check, Download, FolderOpen, Search as SearchIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { buildInstallArgs, formatCommand } from "../api/skills";
+import { CopyButton } from "../components/CopyButton";
+import { IconTile } from "../components/IconTile";
+import { Segmented } from "../components/Segmented";
 import type { TFunction } from "../i18n";
-import type { AgentInfo, AgentCatalogResponse, InstallDefaultsResponse, InstallDraft, Scope, SkillInstallRequest } from "../types";
+import type {
+  AgentInfo,
+  AgentCatalogResponse,
+  InstallDefaultsResponse,
+  InstallDraft,
+  Scope,
+  SkillInstallRequest,
+} from "../types";
+import { monogram } from "../utils/monogram";
 
 interface InstallViewProps {
   draft: InstallDraft | null;
@@ -12,8 +23,8 @@ interface InstallViewProps {
   agentMetadataLoading: boolean;
   canMutate: boolean;
   t: TFunction;
-  onReloadAgents: () => void;
   onInstall: (request: SkillInstallRequest) => void;
+  onCancel: () => void;
 }
 
 type AgentGroupId = "universal" | "detected" | "other" | "hidden";
@@ -35,7 +46,7 @@ function uniqueInstallDirs(agents: AgentInfo[], selectedAgents: string[], scope:
     selectedAgents
       .map((agentId) => agents.find((agent) => agent.id === agentId))
       .filter((agent): agent is AgentInfo => Boolean(agent))
-      .map((agent) => (scope === "global" ? agent?.globalSkillsDir : agent?.projectSkillsDir))
+      .map((agent) => (scope === "global" ? agent.globalSkillsDir : agent.projectSkillsDir))
       .filter((dir): dir is string => Boolean(dir)),
   );
 }
@@ -51,9 +62,7 @@ function loadLastProjectPath() {
 
 function persistLastProjectPath(path: string) {
   const trimmed = path.trim();
-  if (trimmed) {
-    window.localStorage.setItem(PROJECT_PATH_STORAGE_KEY, trimmed);
-  }
+  if (trimmed) window.localStorage.setItem(PROJECT_PATH_STORAGE_KEY, trimmed);
 }
 
 function joinDisplayPath(base: string, relativePath: string) {
@@ -86,6 +95,8 @@ function groupAgents(agents: AgentInfo[]) {
   } satisfies Record<AgentGroupId, AgentInfo[]>;
 }
 
+const STEP_KEYS = ["install.step1", "install.step2", "install.step3", "install.step4"] as const;
+
 export function InstallView({
   draft,
   agentCatalog,
@@ -93,8 +104,8 @@ export function InstallView({
   agentMetadataLoading,
   canMutate,
   t,
-  onReloadAgents,
   onInstall,
+  onCancel,
 }: InstallViewProps) {
   const [step, setStep] = useState(1);
   const [source, setSource] = useState(draft?.source ?? "anthropics/skills");
@@ -115,9 +126,7 @@ export function InstallView({
 
   useEffect(() => {
     const detectedCatalogIds = new Set(
-      agentCatalog.agents
-        .filter((agent) => agent.detectionStatus === "detected")
-        .map((agent) => agent.id),
+      agentCatalog.agents.filter((agent) => agent.detectionStatus === "detected").map((agent) => agent.id),
     );
     setAgents(installDefaults.defaultAgents.filter((agent) => detectedCatalogIds.has(agent)));
     setScope(installDefaults.defaultScope);
@@ -130,7 +139,9 @@ export function InstallView({
     const query = normalize(agentQuery);
     if (!query) return agentCatalog.agents;
     return agentCatalog.agents.filter((agent) =>
-      normalize(`${agent.id} ${agent.displayName} ${agent.projectSkillsDir} ${agent.globalSkillsDir ?? ""}`).includes(query),
+      normalize(`${agent.id} ${agent.displayName} ${agent.projectSkillsDir} ${agent.globalSkillsDir ?? ""}`).includes(
+        query,
+      ),
     );
   }, [agentCatalog.agents, agentQuery]);
   const groupedAgents = useMemo(() => groupAgents(visibleAgents), [visibleAgents]);
@@ -165,9 +176,10 @@ export function InstallView({
           ? t("install.missingAgent")
           : scope === "project" && !projectPath.trim()
             ? t("install.missingProjectPath")
-          : "";
+            : "";
   const installDirs = Array.from(uniqueInstallDirs(agentCatalog.agents, agents, scope));
   const displayInstallDirs = installDirs.map((dir) => (scope === "project" ? joinDisplayPath(projectPath, dir) : dir));
+  const command = formatCommand(buildInstallArgs(request));
 
   function toggleAgent(agentId: string) {
     setAgents((current) =>
@@ -192,201 +204,259 @@ export function InstallView({
       multiple: false,
       title: t("install.projectPathDialogTitle"),
     });
-    if (typeof selected === "string") {
-      changeProjectPath(selected);
-    }
-  }
-
-  function nextStep() {
-    setStep((current) => Math.min(current + 1, 4));
-  }
-
-  function previousStep() {
-    setStep((current) => Math.max(current - 1, 1));
+    if (typeof selected === "string") changeProjectPath(selected);
   }
 
   return (
-    <div className="page-stack">
-      <section className="page-header">
-        <div>
-          <h1>{t("install.title")}</h1>
-          <p>{t("install.subtitle")}</p>
-        </div>
-        <button className="button button--secondary" type="button" onClick={onReloadAgents} disabled={agentMetadataLoading}>
-          <RefreshCw size={15} className={agentMetadataLoading ? "spin" : ""} />
-          {t("dashboard.reloadAgents")}
-        </button>
-      </section>
-
-      <section className="section-panel wizard-panel">
-        <div className="wizard-steps">
-          {[1, 2, 3, 4].map((item) => (
-            <button key={item} className={step === item ? "is-active" : ""} type="button" onClick={() => setStep(item)}>
-              <span>{item}</span>
-              {t(`install.step${item}` as Parameters<TFunction>[0])}
-            </button>
-          ))}
-        </div>
-
-        {step === 1 ? (
-          <div className="form-grid">
-            <label className="field-stack wide">
-              {t("common.source")}
-              <input value={source} onChange={(event) => setSource(event.target.value)} placeholder={t("install.sourcePlaceholder")} />
-            </label>
-            <label className="field-stack wide">
-              {t("install.skillNames")}
-              <input value={skillInput} onChange={(event) => setSkillInput(event.target.value)} placeholder={t("install.skillPlaceholder")} />
-            </label>
-            <div className="field-stack wide">
-              {t("common.skills")}
-              <div className="chip-row">
-                {skillNames.length > 0 ? skillNames.map((skill) => <span key={skill} className="static-chip">{skill}</span>) : <span className="muted">{t("common.none")}</span>}
-              </div>
-            </div>
+    <>
+      <div className="sheet__body">
+        <div className="install">
+          <div className="install__steps">
+            {[1, 2, 3, 4].map((item) => (
+              <button
+                key={item}
+                className={`install__step ${step === item ? "is-active" : ""} ${step > item ? "is-done" : ""}`}
+                type="button"
+                onClick={() => setStep(item)}
+              >
+                <span>{step > item ? <Check size={10} strokeWidth={3} /> : item}</span>
+                {t(STEP_KEYS[item - 1])}
+              </button>
+            ))}
           </div>
-        ) : null}
 
-        {step === 2 ? (
-          <div className="agent-picker">
-            {agentCatalog.error ? <div className="notice notice--warning">{agentCatalog.error}</div> : null}
-            <div className="search-row compact-search">
-              <input value={agentQuery} onChange={(event) => setAgentQuery(event.target.value)} placeholder={t("install.agentSearch")} />
-              <span className="muted">{t("install.selectedAgents", { count: agents.length })}</span>
-            </div>
-            {(["universal", "detected", "other", "hidden"] as AgentGroupId[]).map((group) => {
-              const items = groupedAgents[group];
-              if (items.length === 0) return null;
-              return (
-                <div className="agent-group" key={group}>
-                  <h3>{groupLabel(group, t)}</h3>
-                  <div className="agent-grid">
-                    {items.map((agent) => (
-                      <button
-                        key={agent.id}
-                        className={`agent-option ${agents.includes(agent.id) ? "is-active" : ""}`}
-                        type="button"
-                        onClick={() => toggleAgent(agent.id)}
-                        disabled={Boolean(agentCatalog.error)}
-                      >
-                        <span className="agent-option__title">
-                          <strong>{agent.displayName}</strong>
-                          <code>{agent.id}</code>
-                        </span>
-                        <span className={`agent-detection agent-detection--${agent.detectionStatus}`}>
-                          {detectionLabel(agent, t)}
-                        </span>
-                        <span>{t("install.projectDir")}: <code>{agent.projectSkillsDir || "-"}</code></span>
-                        <span>{t("install.globalDir")}: <code>{agent.globalSkillsDir ?? "-"}</code></span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : null}
-
-        {step === 3 ? (
-          <div className="form-grid">
-            <label className="field-stack wide">
-              {t("common.scope")}
-              <div className="segmented">
-                <button className={scope === "project" ? "is-active" : ""} type="button" onClick={() => setScope("project")}>
-                  {t("common.project")} -p
-                </button>
-                <button className={scope === "global" ? "is-active" : ""} type="button" onClick={() => setScope("global")}>
-                  {t("common.global")} -g
-                </button>
-              </div>
-              <span className="hint-text">{t("install.scopeFromCli")}</span>
-            </label>
-            {scope === "project" ? (
-              <label className="field-stack wide">
-                {t("install.projectPath")}
-                <div className="input-with-action">
-                  <input
-                    value={projectPath}
-                    onChange={(event) => changeProjectPath(event.target.value)}
-                    placeholder={t("install.projectPathPlaceholder")}
-                  />
-                  <button className="button button--secondary" type="button" onClick={() => void chooseProjectPath()}>
-                    <FolderOpen size={15} />
-                    {t("install.chooseProjectPath")}
-                  </button>
-                </div>
-                <span className="hint-text">{t("install.projectPathHint")}</span>
+          {step === 1 ? (
+            <div className="field">
+              <label className="field">
+                <span className="field__label">{t("common.source")}</span>
+                <input
+                  className="input input--mono"
+                  value={source}
+                  onChange={(event) => setSource(event.target.value)}
+                  placeholder={t("install.sourcePlaceholder")}
+                  spellCheck={false}
+                />
               </label>
-            ) : null}
-            <label className="field-stack wide">
-              {t("install.installMode")}
-              <div className="segmented">
-                <button className={!copy ? "is-active" : ""} type="button" onClick={() => changeCopy(false)}>
-                  {t("install.symlinkMode")}
-                </button>
-                <button className={copy ? "is-active" : ""} type="button" onClick={() => changeCopy(true)}>
-                  {t("install.copyMode")}
-                </button>
-              </div>
-              <span className="hint-text">
-                {t("install.copyDefaultHint", { mode: computedCopyDefault ? t("install.copyMode") : t("install.symlinkMode") })}
-              </span>
-            </label>
-            <div className="field-stack wide">
-              {t("install.targetDirs")}
-              <div className="path-list">
-                {displayInstallDirs.length > 0
-                  ? displayInstallDirs.map((dir) => <code key={dir}>{dir}</code>)
-                  : <span className="muted">{t("common.none")}</span>}
+              <label className="field">
+                <span className="field__label">{t("install.skillNames")}</span>
+                <input
+                  className="input"
+                  value={skillInput}
+                  onChange={(event) => setSkillInput(event.target.value)}
+                  placeholder={t("install.skillPlaceholder")}
+                  spellCheck={false}
+                />
+              </label>
+              <div className="field">
+                <span className="field__label">{t("common.skills")}</span>
+                <div className="chips">
+                  {skillNames.length > 0 ? (
+                    skillNames.map((skill) => (
+                      <span key={skill} className="chip chip--static">
+                        {skill}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="muted">{t("common.none")}</span>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {step === 4 ? (
-          <div className="confirm-grid">
-            <div><span>{t("common.source")}</span><strong>{request.source || t("common.none")}</strong></div>
-            <div><span>{t("common.skills")}</span><strong>{request.skillNames.join(", ") || t("common.none")}</strong></div>
-            <div><span>{t("common.agent")}</span><strong>{request.agents.join(", ") || t("common.none")}</strong></div>
-            <div><span>{t("common.scope")}</span><strong>{request.scope === "global" ? `${t("common.global")} -g` : `${t("common.project")} -p`}</strong></div>
-            {request.scope === "project" ? <div><span>{t("install.projectPath")}</span><strong>{request.projectPath || t("common.none")}</strong></div> : null}
-            <div><span>{t("install.installMode")}</span><strong>{request.copy ? "--copy" : t("install.symlinkOrDefault")}</strong></div>
-          </div>
-        ) : null}
+          {step === 2 ? (
+            <>
+              {agentCatalog.error ? <div className="notice notice--warning">{agentCatalog.error}</div> : null}
+              <div className="install-search">
+                <div className="search-field">
+                  <SearchIcon size={15} />
+                  <input
+                    className="input"
+                    value={agentQuery}
+                    onChange={(event) => setAgentQuery(event.target.value)}
+                    placeholder={t("install.agentSearch")}
+                  />
+                </div>
+                <span className="muted">
+                  {agentMetadataLoading
+                    ? t("top.catalogLoading")
+                    : t("install.selectedAgents", { count: agents.length })}
+                </span>
+              </div>
+              {(["universal", "detected", "other", "hidden"] as AgentGroupId[]).map((group) => {
+                const items = groupedAgents[group];
+                if (items.length === 0) return null;
+                return (
+                  <div className="group" key={group}>
+                    <div className="group__head">
+                      <h3 className="group__title">{groupLabel(group, t)}</h3>
+                    </div>
+                    <div className="agent-list">
+                      {items.map((agent) => (
+                        <button
+                          key={agent.id}
+                          className={`agent-row ${agents.includes(agent.id) ? "is-active" : ""}`}
+                          type="button"
+                          onClick={() => toggleAgent(agent.id)}
+                          disabled={Boolean(agentCatalog.error)}
+                        >
+                          <IconTile text={monogram(agent.displayName)} />
+                          <span className="row__text">
+                            <span className="row__title">
+                              {agent.displayName}
+                              <span className="tag">{agent.id}</span>
+                            </span>
+                            <span className="row__sub">
+                              {detectionLabel(agent, t)} · {agent.projectSkillsDir || agent.globalSkillsDir || "—"}
+                            </span>
+                          </span>
+                          <span className="agent-row__check">
+                            <Check size={10} />
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </>
+          ) : null}
 
-        <div className="wizard-actions">
-          <button className="button button--secondary" type="button" onClick={previousStep} disabled={step === 1}>
+          {step === 3 ? (
+            <div className="field">
+              <div className="field">
+                <span className="field__label">{t("common.scope")}</span>
+                <Segmented
+                  ariaLabel={t("common.scope")}
+                  value={scope}
+                  onChange={setScope}
+                  options={[
+                    { value: "project", label: t("common.project") },
+                    { value: "global", label: t("common.global") },
+                  ]}
+                />
+              </div>
+              {scope === "project" ? (
+                <div className="field">
+                  <span className="field__label">{t("install.projectPath")}</span>
+                  <div className="input-group">
+                    <input
+                      className="input input--mono"
+                      value={projectPath}
+                      onChange={(event) => changeProjectPath(event.target.value)}
+                      placeholder={t("install.projectPathPlaceholder")}
+                      spellCheck={false}
+                    />
+                    <button className="btn btn--secondary" type="button" onClick={() => void chooseProjectPath()}>
+                      <FolderOpen size={14} />
+                      {t("install.chooseProjectPath")}
+                    </button>
+                  </div>
+                  <span className="hint hint--flush">{t("install.projectPathHint")}</span>
+                </div>
+              ) : null}
+              <div className="field">
+                <span className="field__label">{t("install.installMode")}</span>
+                <Segmented
+                  ariaLabel={t("install.installMode")}
+                  value={copy ? "copy" : "symlink"}
+                  onChange={(value) => changeCopy(value === "copy")}
+                  options={[
+                    { value: "symlink", label: t("install.symlinkMode") },
+                    { value: "copy", label: t("install.copyMode") },
+                  ]}
+                />
+                <span className="hint hint--flush">
+                  {t("install.copyDefaultHint", {
+                    mode: computedCopyDefault ? t("install.copyMode") : t("install.symlinkMode"),
+                  })}
+                </span>
+              </div>
+              <div className="field">
+                <span className="field__label">{t("install.targetDirs")}</span>
+                <div className="install-dirs">
+                  {displayInstallDirs.length > 0 ? (
+                    displayInstallDirs.map((dir) => <code key={dir}>{dir}</code>)
+                  ) : (
+                    <span className="muted">{t("common.none")}</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {step === 4 ? (
+            <div className="summary">
+              <div className="summary__row">
+                <span>{t("common.source")}</span>
+                <strong>{request.source || t("common.none")}</strong>
+              </div>
+              <div className="summary__row">
+                <span>{t("common.skills")}</span>
+                <strong>{request.skillNames.join(", ") || t("common.none")}</strong>
+              </div>
+              <div className="summary__row">
+                <span>{t("common.agent")}</span>
+                <strong>{request.agents.join(", ") || t("common.none")}</strong>
+              </div>
+              <div className="summary__row">
+                <span>{t("common.scope")}</span>
+                <strong>{request.scope === "global" ? t("common.global") : t("common.project")}</strong>
+              </div>
+              {request.scope === "project" ? (
+                <div className="summary__row">
+                  <span>{t("install.projectPath")}</span>
+                  <strong>{request.projectPath || t("common.none")}</strong>
+                </div>
+              ) : null}
+              <div className="summary__row">
+                <span>{t("install.installMode")}</span>
+                <strong>{request.copy ? t("install.copyMode") : t("install.symlinkMode")}</strong>
+              </div>
+            </div>
+          ) : null}
+
+          {error && step === 4 ? (
+            <div className="notice notice--warning">
+              <AlertCircle size={14} />
+              <span>{error}</span>
+            </div>
+          ) : null}
+
+          <div className="install-command">
+            <span className="field__label">{t("install.commandHint")}</span>
+            <div className="command-line">
+              <code title={command}>{command}</code>
+              <CopyButton t={t} label={t("common.copy")} value={command} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="sheet__footer sheet__footer--split">
+        <button className="btn btn--secondary" type="button" onClick={onCancel}>
+          {t("common.cancel")}
+        </button>
+        <div className="sheet__footer-right">
+          <button className="btn btn--secondary" type="button" onClick={() => setStep(step - 1)} disabled={step === 1}>
             {t("install.previous")}
           </button>
-          <button className="button button--secondary" type="button" onClick={nextStep} disabled={step === 4}>
-            {t("install.next")}
-          </button>
-        </div>
-      </section>
-
-      <section className="section-panel">
-        <div className="section-panel__head">
-          <div>
-            <h2>{t("install.commandPreview")}</h2>
-            <p>{error || t("install.commandMatchesSelection")}</p>
-          </div>
-        </div>
-        <div className="command-with-action">
-          <div className="command-preview-stack">
-            {request.scope === "project" ? <code className="cwd-preview">cwd: {request.projectPath || t("common.none")}</code> : null}
-            <code className="command-preview">{formatCommand(buildInstallArgs(request))}</code>
-          </div>
+          {step < 4 ? (
+            <button className="btn btn--secondary" type="button" onClick={() => setStep(step + 1)}>
+              {t("install.next")}
+            </button>
+          ) : null}
           <button
-            className="button button--primary"
+            className="btn btn--primary"
             type="button"
             onClick={() => onInstall(request)}
             disabled={!canMutate || Boolean(error)}
           >
-            <Download size={15} />
+            <Download size={13} />
             {t("install.ready")}
           </button>
         </div>
-      </section>
-    </div>
+      </div>
+    </>
   );
 }

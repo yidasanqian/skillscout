@@ -43,28 +43,21 @@ export function CopyButton({ value, label, t }: CopyButtonProps) {
   }
 
   const feedback =
-    copyState === "copied" ? t("common.copied") : copyState === "failed" ? t("common.copyFailed") : "";
+    copyState === "copied" ? t("common.copied") : copyState === "failed" ? t("common.copyFailed") : label;
   const Icon = copyState === "copied" ? Check : copyState === "failed" ? TriangleAlert : Copy;
 
   return (
-    <span className="copy-button-shell">
-      <button
-        className={`icon-button copy-button copy-button--${copyState}`}
-        type="button"
-        aria-label={feedback || label}
-        title={feedback || label}
-        onClick={() => void copyValue()}
-      >
-        <Icon size={15} />
-        <span className="sr-only" aria-live="polite">
-          {feedback || label}
-        </span>
-      </button>
-      {feedback ? (
-        <span className={`copy-button__feedback copy-button__feedback--${copyState}`} role="status">
-          {feedback}
-        </span>
-      ) : null}
-    </span>
+    <button
+      className={`icon-btn copy-button copy-button--${copyState}`}
+      type="button"
+      aria-label={feedback}
+      title={feedback}
+      onClick={() => void copyValue()}
+    >
+      <Icon size={14} />
+      <span className="sr-only" aria-live="polite">
+        {feedback}
+      </span>
+    </button>
   );
 }

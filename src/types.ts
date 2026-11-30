@@ -1,6 +1,6 @@
 export type Locale = "zh-CN" | "en-US";
 
-export type ViewId = "dashboard" | "search" | "installed" | "install" | "settings";
+export type ViewId = "dashboard" | "search" | "installed" | "settings";
 
 export type Scope = "global" | "project";
 
@@ -102,6 +102,19 @@ export interface SkillRecord {
   updatedAt?: string;
 }
 
+export interface SkillTreeEntry {
+  path: string;
+  name: string;
+  isDirectory: boolean;
+  size: number;
+}
+
+export interface SkillTreeResponse {
+  rootName: string;
+  entries: SkillTreeEntry[];
+  truncated: boolean;
+}
+
 export interface SkillInstallRequest {
   source: string;
   skillNames: string[];
@@ -122,6 +135,7 @@ export interface SkillRemoveRequest {
   skillName: string;
   agents: string[];
   scope: Scope;
+  projectPath?: string;
   commandId?: string;
 }
 
@@ -129,6 +143,7 @@ export interface SkillUpdateRequest {
   skillName: string;
   agents: string[];
   scope: Scope;
+  projectPath?: string;
   commandId?: string;
 }
 
