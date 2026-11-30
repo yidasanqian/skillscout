@@ -25,3 +25,9 @@ logs/
 .superpowers/
 docs/superpowers/
 docs/release-maintenance.local.md
+
+# Generated per-platform ACL schema copies (Tauri regenerates these on build;
+# only desktop-schema.json is referenced by capabilities/default.json)
+/src-tauri/gen/schemas/macOS-schema.json
+/src-tauri/gen/schemas/windows-schema.json
+/src-tauri/gen/schemas/linux-schema.json
