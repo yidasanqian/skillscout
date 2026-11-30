@@ -4,7 +4,7 @@
 
 The cross-platform desktop GUI for the open agent skills tool — `npx skills`.
 
-Search, install, update, and remove Claude Code, Codex, and Cursor agent skills on Windows, macOS, and Linux.
+Search, install, preview, update, and remove Claude Code, Codex, and Cursor agent skills on Windows, macOS, and Linux.
 
 [![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=111111)](https://react.dev/)
@@ -39,6 +39,7 @@ Upstream: the open agent skills tool — `npx skills`, official CLI [vercel-labs
 - Supports both global and project-scoped installation; project installs require an explicit target project directory.
 - Opens the command log after installation starts and streams stdout / stderr in real time.
 - Lists installed skills and supports update / remove actions.
+- Previews a skill as a file tree: directory tree on the left, rendered Markdown, text, and scripts on the right; 512 KB per-file cap with path traversal protection.
 - Writes persistent command logs to the OS app log directory through the official Tauri log plugin.
 - Builds desktop bundles for macOS, Windows, and Linux through GitHub Actions.
 - Provides Chinese / English UI.

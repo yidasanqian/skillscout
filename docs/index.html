@@ -4,18 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SkillScout — npx skills 桌面图形界面</title>
-  <meta name="description" content="SkillScout 是 npx skills（open agent skills tool）的跨平台桌面图形界面。可视化浏览、安装、更新、移除 Claude、Codex、Cursor 等 AI Agent 技能，并实时查看命令日志。" />
-  <meta name="keywords" content="SkillScout, npx skills, AI agent skills, Claude Code, Codex, Cursor, Tauri, 桌面应用, skill 管理器" />
+  <meta name="description" content="SkillScout 是 npx skills（open agent skills tool）的跨平台桌面图形界面。搜索、安装、更新、移除 Claude、Codex、Cursor 等 AI Agent 技能，以文件树预览每个技能，并实时查看命令日志。" />
+  <meta name="keywords" content="SkillScout, npx skills, AI agent skills, Claude Code, Codex, Cursor, Tauri, 桌面应用, skill 管理器, 文件树" />
   <meta name="author" content="yidasanqian" />
 
-  <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://yidasanqian.github.io/skillscout/" />
   <meta property="og:title" content="SkillScout — npx skills 桌面图形界面" />
-  <meta property="og:description" content="跨平台桌面 GUI，可视化管理 AI Agent 技能 — 浏览、安装、更新、移除，实时命令日志。" />
+  <meta property="og:description" content="跨平台桌面 GUI：搜索、安装、更新、移除 Agent 技能，文件树预览，实时命令日志。" />
   <meta property="og:image" content="https://yidasanqian.github.io/skillscout/assets/preview-cn.png" />
 
-  <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="SkillScout — npx skills 桌面图形界面" />
   <meta name="twitter:description" content="跨平台桌面 GUI，管理 Claude、Codex、Cursor 等 AI Agent 技能。" />
@@ -23,223 +21,264 @@
 
   <link rel="canonical" href="https://yidasanqian.github.io/skillscout/" />
   <link rel="stylesheet" href="style.css" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%235b8af7'/><text x='16' y='23' text-anchor='middle' font-family='system-ui' font-size='20' font-weight='800' fill='white'>S</text></svg>" />
-
-  <style>
-    .lang-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 5px 12px;
-      background: transparent;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-muted);
-      cursor: pointer;
-      transition: all 0.2s;
-      font-family: var(--font);
-      line-height: 1;
-    }
-    .lang-btn:hover { border-color: var(--accent); color: var(--accent); }
-    .lang-btn .lang-flag { font-size: 15px; line-height: 1; }
-  </style>
+  <noscript><style>.fade-in { opacity: 1; transform: none; }</style></noscript>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23007aff'/><text x='16' y='23' text-anchor='middle' font-family='system-ui' font-size='20' font-weight='800' fill='white'>S</text></svg>" />
 </head>
 <body>
 
-<!-- ── Navigation ── -->
-<nav>
-  <div class="nav-inner">
-    <div class="nav-logo">
-      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect width="32" height="32" rx="8" fill="#5b8af7"/>
-        <text x="16" y="23" text-anchor="middle" font-family="system-ui" font-size="20" font-weight="800" fill="white">S</text>
-      </svg>
-      SkillScout
-    </div>
-    <div class="nav-links">
+<header class="site-nav">
+  <div class="container nav-inner">
+    <a class="brand" href="#top">
+      <span class="brand-mark">S</span>
+      <span>SkillScout</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
       <a href="#features" data-i18n="nav.features">功能</a>
+      <a href="#preview" data-i18n="nav.preview">预览</a>
       <a href="#install" data-i18n="nav.install">安装</a>
       <a href="https://github.com/yidasanqian/skillscout" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <div class="nav-actions">
       <button class="lang-btn" id="langToggle" aria-label="Switch language">
-        <span class="lang-flag">🇺🇸</span>
         <span id="langLabel">EN</span>
       </button>
-      <a href="https://github.com/yidasanqian/skillscout/releases" class="btn btn-primary" target="_blank" rel="noopener" data-i18n="nav.download">下载</a>
+      <a href="https://github.com/yidasanqian/skillscout/releases" class="btn btn--primary btn--sm" target="_blank" rel="noopener" data-i18n="nav.download">下载</a>
     </div>
   </div>
-</nav>
+</header>
 
-<!-- ── Hero ── -->
-<section class="hero">
-  <div class="container">
-    <div class="hero-badge">
-      <span class="dot"></span>
-      <span id="versionBadge">macOS · Windows · Linux</span>
-    </div>
-
-    <h1 data-i18n="hero.title.html">为 <span>Agent Skills</span> 打造的<br />桌面图形界面</h1>
-
-    <p class="hero-desc" data-i18n="hero.desc.html">
-      SkillScout 为 <code style="background:#1e2230;padding:2px 7px;border-radius:5px;font-size:0.9em">npx skills</code> 提供精致的可视化操作界面——浏览、安装、更新、移除适用于 Claude、Codex、Cursor 等 AI Agent 的技能，并实时查看命令日志。
-    </p>
-
-    <div class="hero-cta">
-      <a href="https://github.com/yidasanqian/skillscout/releases" class="btn btn-primary btn-lg" target="_blank" rel="noopener">
-        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        <span data-i18n="hero.cta.download">免费下载</span>
-      </a>
-      <a href="https://github.com/yidasanqian/skillscout" class="btn btn-secondary btn-lg" target="_blank" rel="noopener">
-        <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-        <span data-i18n="hero.cta.github">查看源码</span>
-      </a>
-    </div>
-
-    <div class="screenshot-wrap fade-in">
-      <img id="screenshot" src="assets/preview-cn.png" alt="SkillScout 应用截图" loading="eager" />
-    </div>
-  </div>
-</section>
-
-<!-- ── Features ── -->
-<section id="features">
-  <div class="container">
-    <div class="features-header fade-in">
-      <div class="section-label" data-i18n="features.label">功能特性</div>
-      <h2 class="section-title" data-i18n="features.title">一站式管理 Agent 技能的全部流程</h2>
-      <p class="section-desc" data-i18n="features.desc">一个应用，覆盖 AI Agent 技能从搜索到卸载的完整生命周期。</p>
-    </div>
-
-    <div class="features-grid">
-      <div class="feature-card fade-in">
-        <div class="feature-icon">🔍</div>
-        <h3 data-i18n="feat.search.title">搜索与发现</h3>
-        <p data-i18n="feat.search.desc">基于 <code style="font-size:12px">npx skills find</code> 搜索完整技能目录，一目了然地查看描述、源仓库和兼容性。</p>
+<main id="top">
+  <section class="hero">
+    <div class="container hero-inner">
+      <div class="eyebrow fade-in">
+        <span class="dot"></span>
+        <span id="versionBadge">macOS · Windows · Linux</span>
+      </div>
+      <h1 class="fade-in" data-i18n="hero.title.html">为 <span>Agent Skills</span><br />打造的桌面应用</h1>
+      <p class="hero-desc fade-in" data-i18n="hero.desc.html">
+        搜索、安装、更新、移除，全部在一个原生质感的窗口里完成。每个技能都能以文件树查看，命令日志实时流式呈现。
+      </p>
+      <div class="hero-cta fade-in">
+        <a href="https://github.com/yidasanqian/skillscout/releases" class="btn btn--primary" target="_blank" rel="noopener">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          <span data-i18n="hero.cta.download">免费下载</span>
+        </a>
+        <a href="https://github.com/yidasanqian/skillscout" class="btn btn--secondary" target="_blank" rel="noopener">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+          <span data-i18n="hero.cta.github">查看源码</span>
+        </a>
       </div>
 
-      <div class="feature-card fade-in">
-        <div class="feature-icon">📦</div>
-        <h3 data-i18n="feat.install.title">全局 & 项目范围安装</h3>
-        <p data-i18n="feat.install.desc">支持全局安装或指定项目目录安装。项目范围安装需显式选择目标路径，防止误写入。</p>
-      </div>
-
-      <div class="feature-card fade-in">
-        <div class="feature-icon">🤖</div>
-        <h3 data-i18n="feat.agent.title">多 Agent 支持</h3>
-        <p data-i18n="feat.agent.desc">读取官方 Agent 目录，仅展示本机已检测到的 Agent，未检测到的目标不会被默认选中。</p>
-      </div>
-
-      <div class="feature-card fade-in">
-        <div class="feature-icon">📜</div>
-        <h3 data-i18n="feat.log.title">实时命令日志</h3>
-        <p data-i18n="feat.log.desc">每次安装、更新或移除都实时流式展示 stdout/stderr，日志同步写入系统应用日志目录。</p>
-      </div>
-
-      <div class="feature-card fade-in">
-        <div class="feature-icon">🔄</div>
-        <h3 data-i18n="feat.update.title">更新与移除</h3>
-        <p data-i18n="feat.update.desc">查看全部已安装技能，检查更新，一键干净移除——无需打开终端。</p>
-      </div>
-
-      <div class="feature-card fade-in">
-        <div class="feature-icon">🌐</div>
-        <h3 data-i18n="feat.i18n.title">双语界面</h3>
-        <p data-i18n="feat.i18n.desc">完整的中文与英文界面支持，无需重启即可切换语言。</p>
+      <div class="screenshot fade-in">
+        <a class="screenshot-link" id="screenshotLink" href="assets/preview-cn.png" target="_blank" rel="noopener">
+        <picture>
+          <source id="screenshotDark" media="(prefers-color-scheme: dark)" srcset="assets/preview-cn-dark.png" />
+          <img id="screenshot" src="assets/preview-cn.png" alt="SkillScout 应用截图" loading="eager" width="2360" height="1560" />
+        </picture>
+        </a>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<!-- ── Install ── -->
-<section id="install" class="install">
-  <div class="container">
-    <div class="install-inner">
-      <div class="install-desc fade-in">
+  <section id="features" class="section">
+    <div class="container">
+      <div class="section-head fade-in">
+        <div class="section-label" data-i18n="features.label">功能特性</div>
+        <h2 class="section-title" data-i18n="features.title">技能生命周期，一个窗口结束</h2>
+        <p class="section-desc" data-i18n="features.desc">从搜索到移除，每一步都交给官方 CLI 执行，界面只负责把结果讲清楚。</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature-card fade-in">
+          <span class="icon-tile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          </span>
+          <h3 data-i18n="feat.search.title">搜索与发现</h3>
+          <p data-i18n="feat.search.desc">基于官方 <code>npx skills find</code> 搜索技能目录，结果按安装量排序，来源与链接一目了然。</p>
+        </article>
+
+        <article class="feature-card fade-in">
+          <span class="icon-tile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m10 13 2 2 3-3"/></svg>
+          </span>
+          <h3 data-i18n="feat.tree.title">文件树预览</h3>
+          <p data-i18n="feat.tree.desc">把技能当成目录来看：左侧完整文件树，右侧渲染 Markdown、脚本与配置，路径越界会被拒绝。</p>
+        </article>
+
+        <article class="feature-card fade-in">
+          <span class="icon-tile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
+          </span>
+          <h3 data-i18n="feat.install.title">全局与项目安装</h3>
+          <p data-i18n="feat.install.desc">四步向导选择来源、Agent、范围与复制模式，项目安装必须显式指定目录，避免误写。</p>
+        </article>
+
+        <article class="feature-card fade-in">
+          <span class="icon-tile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </span>
+          <h3 data-i18n="feat.agent.title">多 Agent 支持</h3>
+          <p data-i18n="feat.agent.desc">读取官方 Agent 目录，按本机检测结果分组展示，未检测到的目标不会被默认选中。</p>
+        </article>
+
+        <article class="feature-card fade-in">
+          <span class="icon-tile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3"/><path d="M13 15h4"/></svg>
+          </span>
+          <h3 data-i18n="feat.log.title">实时命令日志</h3>
+          <p data-i18n="feat.log.desc">每条命令的 stdout / stderr 流式追加，抽屉式控制台随时展开，退出码与耗时都在手边。</p>
+        </article>
+
+        <article class="feature-card fade-in">
+          <span class="icon-tile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          </span>
+          <h3 data-i18n="feat.update.title">更新与移除</h3>
+          <p data-i18n="feat.update.desc">按范围列出已安装技能，悬停即可更新、复制命令或移除，项目范围自动带上正确的 cwd。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="preview" class="section section--surface">
+    <div class="container preview-grid">
+      <div class="preview-copy fade-in">
+        <div class="section-label" data-i18n="preview.label">技能预览</div>
+        <h2 class="section-title" data-i18n="preview.title">一个技能，就是一棵文件树</h2>
+        <p class="section-desc" data-i18n="preview.desc">预览不再只读 SKILL.md。左侧是完整目录树，右侧按文件类型渲染内容，文件大小与相对路径始终可见。</p>
+        <ul class="check-list">
+          <li data-i18n="preview.bullet1">目录与文件分层展示，自动跳过 .git 与 node_modules</li>
+          <li data-i18n="preview.bullet2">单文件 512 KB 上限，路径穿越与绝对路径会被拒绝</li>
+          <li data-i18n="preview.bullet3">Markdown 渲染，纯文本与脚本以等宽字体显示</li>
+        </ul>
+      </div>
+
+      <div class="tree-demo fade-in" aria-hidden="true">
+        <div class="tree-demo__bar">
+          <span class="traffic"></span><span class="traffic"></span><span class="traffic"></span>
+          <span class="tree-demo__title">技能预览</span>
+        </div>
+        <div class="tree-demo__body">
+          <div class="tree-demo__tree">
+            <div class="tree-demo__root">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              frontend-design
+            </div>
+            <div class="tree-demo__row tree-demo__row--selected">SKILL.md</div>
+            <div class="tree-demo__row">LICENSE.txt</div>
+            <div class="tree-demo__dir">references</div>
+            <div class="tree-demo__row tree-demo__row--nested">colour.md</div>
+            <div class="tree-demo__row tree-demo__row--nested">layout.md</div>
+            <div class="tree-demo__dir">scripts</div>
+            <div class="tree-demo__row tree-demo__row--nested">audit.py</div>
+          </div>
+          <div class="tree-demo__content">
+            <div class="tree-demo__path">
+              <span>SKILL.md</span>
+              <span class="tree-demo__size">12.4 KB</span>
+            </div>
+            <div class="tree-demo__doc">
+              <h4>Frontend Design</h4>
+              <p>Approach this as the design lead at a studio known for giving every client a distinct visual identity.</p>
+              <div class="tree-demo__line"></div>
+              <div class="tree-demo__line"></div>
+              <div class="tree-demo__line tree-demo__line--short"></div>
+              <div class="tree-demo__code">--accent: #007aff;</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install" class="section">
+    <div class="container install-grid">
+      <div class="fade-in">
         <div class="section-label" data-i18n="install.label">快速开始</div>
-        <h2 class="section-title" data-i18n="install.title">下载适合你平台的版本</h2>
-        <p class="section-desc" data-i18n="install.desc">
-          macOS、Windows、Linux 均提供预构建安装包。需要系统已安装 Node.js 和 npx。
-        </p>
-        <div class="platform-links" style="margin-top:28px">
-          <a href="https://github.com/yidasanqian/skillscout/releases" class="platform-btn" target="_blank" rel="noopener">
-            <svg width="14" height="14" fill="currentColor" viewBox="0 0 814 1000"><path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76 0-103.7 40.8-165.9 40.8s-105-33.7-155.3-101.9C156 403.4 116 279.5 116 161c0-179.9 117.3-275 232.9-275 61.1 0 111.9 40.2 149.9 40.2 36 0 92.4-42.4 160.9-42.4 16.9 0 119.9 1.3 189.3 91.4zM469.3 107.9c-35.3 47.8-50.3 95.7-50.3 143.6 0 71.9 28.7 148.1 89.7 192.6 28.7 20.6 59.3 31.6 90.6 31.6 18.1 0 35-5.5 49.5-14.5-33.9-103.1-99.7-182.8-179.5-253.3z"/></svg>
+        <h2 class="section-title" data-i18n="install.title">下载适合你的版本</h2>
+        <p class="section-desc" data-i18n="install.desc">macOS、Windows、Linux 均提供预构建安装包，需要系统已安装 Node.js 与 npx。</p>
+        <div class="platform-row">
+          <a href="https://github.com/yidasanqian/skillscout/releases" class="platform" target="_blank" rel="noopener">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.36 1.43c0 1.14-.45 2.2-1.2 3.02-.86.94-2.26 1.66-3.43 1.57-.14-1.1.44-2.25 1.15-3.02.8-.88 2.2-1.56 3.48-1.57zM20.9 17.1c-.6 1.38-.9 1.99-1.68 3.2-1.08 1.7-2.6 3.82-4.5 3.83-1.68.02-2.12-1.09-4.4-1.08-2.28.01-2.76 1.1-4.45 1.09-1.9-.02-3.34-1.94-4.42-3.63-3.03-4.77-3.35-10.37-1.48-13.34 1.33-2.11 3.42-3.35 5.39-3.35 2 0 3.26 1.1 4.92 1.1 1.6 0 2.58-1.1 4.9-1.1 1.75 0 3.6.95 4.93 2.6-4.34 2.38-3.63 8.58 1.29 10.88z"/></svg>
             macOS
           </a>
-          <a href="https://github.com/yidasanqian/skillscout/releases" class="platform-btn" target="_blank" rel="noopener">
-            <svg width="14" height="14" fill="currentColor" viewBox="0 0 88 88"><path d="M0 0h42v42H0zm46 0h42v42H46zM0 46h42v42H0zm46 0h42v42H46z"/></svg>
+          <a href="https://github.com/yidasanqian/skillscout/releases" class="platform" target="_blank" rel="noopener">
+            <svg width="14" height="14" viewBox="0 0 88 88" fill="currentColor" aria-hidden="true"><path d="M0 0h42v42H0zm46 0h42v42H46zM0 46h42v42H0zm46 0h42v42H46z"/></svg>
             Windows
           </a>
-          <a href="https://github.com/yidasanqian/skillscout/releases" class="platform-btn" target="_blank" rel="noopener">
-            <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M12.504 0c-.155 0-.315.008-.48.021C7.576.336 3.609 3.5 1.888 7.964c-.494 1.314-.727 2.695-.727 4.086 0 3.29 1.287 6.495 3.671 8.845C6.998 22.949 9.682 24 12.504 24c2.823 0 5.507-1.051 7.673-3.105 2.384-2.35 3.671-5.555 3.671-8.845 0-1.391-.233-2.772-.727-4.086C21.4 3.5 17.432.336 13.008.021 12.839.007 12.672 0 12.504 0zm.009 1.5c2.492 0 4.862.924 6.66 2.607 1.804 1.686 2.864 4.01 2.864 6.393 0 2.382-1.06 4.707-2.864 6.392-1.798 1.683-4.168 2.607-6.66 2.607-2.492 0-4.862-.924-6.66-2.607-1.804-1.685-2.864-4.01-2.864-6.392 0-2.382 1.06-4.707 2.864-6.393C7.651 2.424 10.021 1.5 12.513 1.5z"/></svg>
+          <a href="https://github.com/yidasanqian/skillscout/releases" class="platform" target="_blank" rel="noopener">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12s5.37 12 12 12 12-5.37 12-12S18.63 0 12 0zm0 2c1.66 0 3.2 1.28 3.84 3.06C14.2 5.02 13.11 5 12 5s-2.2.02-3.84.06C8.8 3.28 10.34 2 12 2zM5 6.5c.94-.5 2-.78 3.12-.84.4.9.73 1.85.98 2.84-.83.16-1.63.42-2.4.78A12.06 12.06 0 0 1 5 6.5zm14 0c.44.9.78 1.84 1.05 2.84-.75-.35-1.55-.61-2.38-.77.25-.99.57-1.94.97-2.84.46.16.8.36 1.36.77zM12 7c1.8 0 3.53.25 5.15.7.4 1.3.64 2.68.7 4.1H6.15c.06-1.42.3-2.8.7-4.1A17.6 17.6 0 0 1 12 7zm-6 5.8h12V22H6v-9.2zm2.5 2.2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>
             Linux
           </a>
         </div>
       </div>
 
-      <div class="fade-in">
-        <div class="code-block">
-          <div class="code-line code-comment" data-i18n="code.prereq"># 前置要求</div>
-          <div class="code-line"><span class="code-cmd">node</span> <span class="code-highlight">--version</span>  <span class="code-comment" data-i18n="code.nodeReq"># 需要 Node.js</span></div>
-          <br/>
-          <div class="code-line code-comment" data-i18n="code.skillsCli"># 启动 skills CLI</div>
-          <div class="code-line"><span class="code-cmd">npx</span> <span class="code-string">skills</span> <span class="code-highlight">list</span></div>
-          <br/>
-          <div class="code-line code-comment" data-i18n="code.then"># 然后打开 SkillScout 享用 GUI ↑</div>
+      <div class="code-card fade-in">
+        <div class="code-card__bar">
+          <span class="traffic"></span><span class="traffic"></span><span class="traffic"></span>
+          <span class="code-card__title">Terminal</span>
+        </div>
+        <div class="code-card__body">
+          <div class="code-line"><span class="code-comment" data-i18n="code.prereq"># 前置要求</span></div>
+          <div class="code-line"><span class="code-prompt">$</span> <span class="code-cmd">node</span> <span class="code-flag">--version</span> <span class="code-comment" data-i18n="code.nodeReq"># 需要 Node.js</span></div>
+          <div class="code-line">&nbsp;</div>
+          <div class="code-line"><span class="code-comment" data-i18n="code.skillsCli"># 确认官方 CLI 可用</span></div>
+          <div class="code-line"><span class="code-prompt">$</span> <span class="code-cmd">npx</span> <span class="code-str">skills</span> <span class="code-flag">list</span></div>
+          <div class="code-line">&nbsp;</div>
+          <div class="code-line"><span class="code-comment" data-i18n="code.then"># 然后打开 SkillScout，剩下的交给界面</span></div>
         </div>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<!-- ── Upstream ecosystem ── -->
-<section id="ecosystem">
-  <div class="container">
-    <div class="fade-in">
-      <div class="section-label" data-i18n="eco.label">生态系统</div>
-      <h2 class="section-title" data-i18n="eco.title">构建于 open agent skills 生态之上</h2>
-      <p class="section-desc" data-i18n="eco.desc">SkillScout 是 GUI 封装层，所有操作均委托给官方 CLI 执行，不重新定义安装语义。</p>
-    </div>
-
-    <div class="upstream-cards">
-      <a href="https://github.com/vercel-labs/skills" class="upstream-card fade-in" target="_blank" rel="noopener">
-        <div class="upstream-card-icon" style="background:#1e2230">⚡</div>
-        <div>
-          <h4>vercel-labs/skills</h4>
-          <p data-i18n="eco.skills">官方 open agent skills CLI —— SkillScout 底层引擎。</p>
-        </div>
-      </a>
-
-      <a href="https://skills.sh" class="upstream-card fade-in" target="_blank" rel="noopener">
-        <div class="upstream-card-icon" style="background:#1e2230">🗂</div>
-        <div>
-          <h4>skills.sh</h4>
-          <p data-i18n="eco.catalog">技能目录站，在线浏览所有可用 Agent 技能。</p>
-        </div>
-      </a>
-
-      <a href="https://github.com/yidasanqian/skillscout" class="upstream-card fade-in" target="_blank" rel="noopener">
-        <div class="upstream-card-icon" style="background:#1e2230">🖥</div>
-        <div>
-          <h4>yidasanqian/skillscout</h4>
-          <p data-i18n="eco.source">SkillScout 源码 —— Tauri v2 + React 19 + Rust，MIT 开源，欢迎 PR。</p>
-        </div>
-      </a>
-    </div>
-  </div>
-</section>
-
-<!-- ── Footer ── -->
-<footer>
-  <div class="container">
-    <div class="footer-inner">
-      <div>© 2025 SkillScout · MIT License</div>
-      <div class="footer-links">
-        <a href="https://github.com/yidasanqian/skillscout" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/yidasanqian/skillscout/releases" target="_blank" rel="noopener" data-i18n="footer.releases">发布版本</a>
-        <a href="https://github.com/yidasanqian/skillscout/issues" target="_blank" rel="noopener" data-i18n="footer.issues">问题反馈</a>
-        <a href="https://skills.sh" target="_blank" rel="noopener">skills.sh</a>
+  <section id="ecosystem" class="section section--surface">
+    <div class="container">
+      <div class="section-head fade-in">
+        <div class="section-label" data-i18n="eco.label">生态系统</div>
+        <h2 class="section-title" data-i18n="eco.title">构建于 open agent skills 之上</h2>
+        <p class="section-desc" data-i18n="eco.desc">SkillScout 只做界面，所有安装语义委托官方 CLI，不重新定义规则。</p>
       </div>
+      <div class="ecosystem-grid">
+        <a class="eco-card fade-in" href="https://github.com/vercel-labs/skills" target="_blank" rel="noopener">
+          <span class="icon-tile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 9-12h-7z"/></svg>
+          </span>
+          <div>
+            <h4>vercel-labs/skills</h4>
+            <p data-i18n="eco.skills">官方 open agent skills CLI，SkillScout 的底层引擎。</p>
+          </div>
+        </a>
+        <a class="eco-card fade-in" href="https://skills.sh" target="_blank" rel="noopener">
+          <span class="icon-tile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          </span>
+          <div>
+            <h4>skills.sh</h4>
+            <p data-i18n="eco.catalog">技能目录站，在线浏览所有可用的 Agent 技能。</p>
+          </div>
+        </a>
+        <a class="eco-card fade-in" href="https://github.com/yidasanqian/skillscout" target="_blank" rel="noopener">
+          <span class="icon-tile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+          </span>
+          <div>
+            <h4>yidasanqian/skillscout</h4>
+            <p data-i18n="eco.source">Tauri v2 + React 19 + Rust，MIT 开源，欢迎提交 PR。</p>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <span>© 2025 SkillScout · MIT License</span>
+    <div class="footer-links">
+      <a href="https://github.com/yidasanqian/skillscout" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/yidasanqian/skillscout/releases" target="_blank" rel="noopener" data-i18n="footer.releases">发布版本</a>
+      <a href="https://github.com/yidasanqian/skillscout/issues" target="_blank" rel="noopener" data-i18n="footer.issues">问题反馈</a>
+      <a href="https://skills.sh" target="_blank" rel="noopener">skills.sh</a>
     </div>
   </div>
 </footer>
@@ -248,81 +287,95 @@
 const i18n = {
   zh: {
     'nav.features': '功能',
+    'nav.preview': '预览',
     'nav.install': '安装',
     'nav.download': '下载',
-    'hero.title.html': '为 <span>Agent Skills</span> 打造的<br />桌面图形界面',
-    'hero.desc.html': 'SkillScout 为 <code style="background:#1e2230;padding:2px 7px;border-radius:5px;font-size:0.9em">npx skills</code> 提供精致的可视化操作界面——浏览、安装、更新、移除适用于 Claude、Codex、Cursor 等 AI Agent 的技能，并实时查看命令日志。',
+    'hero.title.html': '为 <span>Agent Skills</span><br />打造的桌面应用',
+    'hero.desc.html': '搜索、安装、更新、移除，全部在一个原生质感的窗口里完成。每个技能都能以文件树查看，命令日志实时流式呈现。',
     'hero.cta.download': '免费下载',
     'hero.cta.github': '查看源码',
     'features.label': '功能特性',
-    'features.title': '一站式管理 Agent 技能的全部流程',
-    'features.desc': '一个应用，覆盖 AI Agent 技能从搜索到卸载的完整生命周期。',
+    'features.title': '技能全流程，一个窗口',
+    'features.desc': '从搜索到移除，每一步都交给官方 CLI 执行，界面只负责把结果讲清楚。',
     'feat.search.title': '搜索与发现',
-    'feat.search.desc': '基于 <code style="font-size:12px">npx skills find</code> 搜索完整技能目录，一目了然地查看描述、源仓库和兼容性。',
-    'feat.install.title': '全局 & 项目范围安装',
-    'feat.install.desc': '支持全局安装或指定项目目录安装。项目范围安装需显式选择目标路径，防止误写入。',
+    'feat.search.desc': '基于官方 npx skills find 搜索技能目录，结果按安装量排序，来源与链接一目了然。',
+    'feat.tree.title': '文件树预览',
+    'feat.tree.desc': '把技能当成目录来看：左侧完整文件树，右侧渲染 Markdown、脚本与配置，路径越界会被拒绝。',
+    'feat.install.title': '全局与项目安装',
+    'feat.install.desc': '四步向导选择来源、Agent、范围与复制模式，项目安装必须显式指定目录，避免误写。',
     'feat.agent.title': '多 Agent 支持',
-    'feat.agent.desc': '读取官方 Agent 目录，仅展示本机已检测到的 Agent，未检测到的目标不会被默认选中。',
+    'feat.agent.desc': '读取官方 Agent 目录，按本机检测结果分组展示，未检测到的目标不会被默认选中。',
     'feat.log.title': '实时命令日志',
-    'feat.log.desc': '每次安装、更新或移除都实时流式展示 stdout/stderr，日志同步写入系统应用日志目录。',
+    'feat.log.desc': '每条命令的 stdout / stderr 流式追加，抽屉式控制台随时展开，退出码与耗时都在手边。',
     'feat.update.title': '更新与移除',
-    'feat.update.desc': '查看全部已安装技能，检查更新，一键干净移除——无需打开终端。',
-    'feat.i18n.title': '双语界面',
-    'feat.i18n.desc': '完整的中文与英文界面支持，无需重启即可切换语言。',
+    'feat.update.desc': '按范围列出已安装技能，悬停即可更新、复制命令或移除，项目范围自动带上正确的 cwd。',
+    'preview.label': '技能预览',
+    'preview.title': '一个技能，就是一棵文件树',
+    'preview.desc': '预览不再只读 SKILL.md。左侧是完整目录树，右侧按文件类型渲染内容，文件大小与相对路径始终可见。',
+    'preview.bullet1': '目录与文件分层展示，自动跳过 .git 与 node_modules',
+    'preview.bullet2': '单文件 512 KB 上限，路径穿越与绝对路径会被拒绝',
+    'preview.bullet3': 'Markdown 渲染，纯文本与脚本以等宽字体显示',
     'install.label': '快速开始',
-    'install.title': '下载适合你平台的版本',
-    'install.desc': 'macOS、Windows、Linux 均提供预构建安装包。需要系统已安装 Node.js 和 npx。',
+    'install.title': '下载适合你的版本',
+    'install.desc': 'macOS、Windows、Linux 均提供预构建安装包，需要系统已安装 Node.js 与 npx。',
     'code.prereq': '# 前置要求',
     'code.nodeReq': '# 需要 Node.js',
-    'code.skillsCli': '# 启动 skills CLI',
-    'code.then': '# 然后打开 SkillScout 享用 GUI ↑',
+    'code.skillsCli': '# 确认官方 CLI 可用',
+    'code.then': '# 然后打开 SkillScout，剩下的交给界面',
     'eco.label': '生态系统',
-    'eco.title': '构建于 open agent skills 生态之上',
-    'eco.desc': 'SkillScout 是 GUI 封装层，所有操作均委托给官方 CLI 执行，不重新定义安装语义。',
-    'eco.skills': '官方 open agent skills CLI —— SkillScout 底层引擎。',
-    'eco.catalog': '技能目录站，在线浏览所有可用 Agent 技能。',
-    'eco.source': 'SkillScout 源码 —— Tauri v2 + React 19 + Rust，MIT 开源，欢迎 PR。',
+    'eco.title': '构建于开放技能生态之上',
+    'eco.desc': 'SkillScout 只做界面，所有安装语义委托官方 CLI，不重新定义规则。',
+    'eco.skills': '官方 open agent skills CLI，SkillScout 的底层引擎。',
+    'eco.catalog': '技能目录站，在线浏览所有可用的 Agent 技能。',
+    'eco.source': 'Tauri v2 + React 19 + Rust，MIT 开源，欢迎提交 PR。',
     'footer.releases': '发布版本',
-    'footer.issues': '问题反馈',
+    'footer.issues': '问题反馈'
   },
   en: {
     'nav.features': 'Features',
+    'nav.preview': 'Preview',
     'nav.install': 'Install',
     'nav.download': 'Download',
-    'hero.title.html': 'The Desktop GUI for<br /><span>Agent Skills</span>',
-    'hero.desc.html': 'SkillScout puts a polished interface on top of <code style="background:#1e2230;padding:2px 7px;border-radius:5px;font-size:0.9em">npx skills</code> — browse, install, update, and remove AI agent skills for Claude, Codex, Cursor, and more, with real-time command logs.',
-    'hero.cta.download': 'Download Free',
-    'hero.cta.github': 'View on GitHub',
+    'hero.title.html': 'The desktop app for<br /><span>Agent Skills</span>',
+    'hero.desc.html': 'Search, install, update, and remove — all in one native-feeling window. Every skill opens as a file tree, with command output streaming live.',
+    'hero.cta.download': 'Download free',
+    'hero.cta.github': 'View source',
     'features.label': 'Features',
-    'features.title': 'Everything you need to manage agent skills',
-    'features.desc': 'One app to handle the full lifecycle of AI agent skills across all your projects and agents.',
-    'feat.search.title': 'Search & Discover',
-    'feat.search.desc': 'Search the full skills catalog powered by <code style="font-size:12px">npx skills find</code>. See descriptions, source repos, and compatibility at a glance.',
-    'feat.install.title': 'Global & Project Installs',
-    'feat.install.desc': 'Install skills globally or scoped to a specific project directory. Project-scoped installs require an explicit path to prevent accidental writes.',
-    'feat.agent.title': 'Multi-Agent Support',
-    'feat.agent.desc': 'Reads the official agent catalog. Only shows agents detected on your machine — no phantom targets selected by default.',
-    'feat.log.title': 'Real-time Command Logs',
-    'feat.log.desc': 'Every install, update, or remove streams stdout/stderr live. Logs are also persisted to the system app log directory via Tauri\'s official log plugin.',
-    'feat.update.title': 'Update & Remove',
-    'feat.update.desc': 'View all installed skills, check for updates, and cleanly remove skills — all without touching the terminal.',
-    'feat.i18n.title': 'Bilingual UI',
-    'feat.i18n.desc': 'Full Chinese and English interface support. Switch languages without restarting the app.',
-    'install.label': 'Get Started',
+    'features.title': 'The whole skill lifecycle, one window',
+    'features.desc': 'Every operation delegates to the official CLI. The interface just makes the result legible.',
+    'feat.search.title': 'Search & discover',
+    'feat.search.desc': 'Search the catalog through official npx skills find, ranked by installs, with source and links at a glance.',
+    'feat.tree.title': 'File tree preview',
+    'feat.tree.desc': 'Read a skill as a directory: full tree on the left, rendered Markdown, scripts, and config on the right. Path escapes are rejected.',
+    'feat.install.title': 'Global & project installs',
+    'feat.install.desc': 'A four-step sheet picks source, agents, scope, and copy mode. Project installs require an explicit directory.',
+    'feat.agent.title': 'Multi-agent support',
+    'feat.agent.desc': 'Reads the official agent catalog, grouped by local detection. Agents that are not installed are never selected by default.',
+    'feat.log.title': 'Live command log',
+    'feat.log.desc': 'stdout and stderr stream into a drawer console, with exit code and duration always one glance away.',
+    'feat.update.title': 'Update & remove',
+    'feat.update.desc': 'Installed skills by scope. Hover to update, copy the command, or remove — project scope runs with the correct cwd.',
+    'preview.label': 'Skill preview',
+    'preview.title': 'A skill is a file tree',
+    'preview.desc': 'Preview no longer stops at SKILL.md. The full directory tree sits on the left; the right pane renders each file by type, with size and relative path always visible.',
+    'preview.bullet1': 'Hierarchical tree, skipping .git and node_modules automatically',
+    'preview.bullet2': '512 KB per-file cap; traversal and absolute paths are rejected',
+    'preview.bullet3': 'Markdown rendering, with plain text and scripts in monospace',
+    'install.label': 'Get started',
     'install.title': 'Download for your platform',
-    'install.desc': 'Pre-built binaries are available for macOS, Windows, and Linux. Requires Node.js and npx on your system.',
+    'install.desc': 'Prebuilt packages for macOS, Windows, and Linux. Node.js and npx are required.',
     'code.prereq': '# Prerequisites',
     'code.nodeReq': '# Node.js required',
-    'code.skillsCli': '# Launch the skills CLI',
-    'code.then': '# Then open SkillScout for a GUI ↑',
+    'code.skillsCli': '# Confirm the official CLI works',
+    'code.then': '# Open SkillScout and let the UI do the rest',
     'eco.label': 'Ecosystem',
-    'eco.title': 'Built on the open agent skills ecosystem',
-    'eco.desc': 'SkillScout is a GUI wrapper — it delegates all operations to the official CLI. No reimplemented semantics.',
-    'eco.skills': 'The official open agent skills CLI — the engine SkillScout wraps.',
-    'eco.catalog': 'The skills catalog — browse all available agent skills on the web.',
-    'eco.source': 'SkillScout source — Tauri v2 + React 19 + Rust. MIT licensed, PRs welcome.',
+    'eco.title': 'Built on open agent skills',
+    'eco.desc': 'SkillScout is interface only. Install semantics stay in the official CLI.',
+    'eco.skills': 'The official open agent skills CLI, and the engine behind SkillScout.',
+    'eco.catalog': 'The catalog site for browsing every available agent skill.',
+    'eco.source': 'Tauri v2 + React 19 + Rust. MIT licensed, PRs welcome.',
     'footer.releases': 'Releases',
-    'footer.issues': 'Issues',
+    'footer.issues': 'Issues'
   }
 };
 
@@ -330,31 +383,26 @@ let currentLang = 'zh';
 
 function applyLang(lang) {
   const dict = i18n[lang];
-  document.querySelectorAll('[data-i18n]').forEach(el => {
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
     if (!dict[key]) return;
-    if (key.endsWith('.html')) {
-      el.innerHTML = dict[key];
-    } else {
-      el.textContent = dict[key];
-    }
+    if (key.endsWith('.html')) el.innerHTML = dict[key];
+    else el.textContent = dict[key];
   });
 
-  // screenshot
-  document.getElementById('screenshot').src = lang === 'zh' ? 'assets/preview-cn.png' : 'assets/preview-en.png';
-  document.getElementById('screenshot').alt = lang === 'zh' ? 'SkillScout 应用截图' : 'SkillScout application screenshot';
+  const screenshot = document.getElementById('screenshot');
+  screenshot.src = lang === 'zh' ? 'assets/preview-cn.png' : 'assets/preview-en.png';
+  screenshot.alt = lang === 'zh' ? 'SkillScout 应用截图' : 'SkillScout application screenshot';
+  document.getElementById('screenshotLink').href =
+    lang === 'zh' ? 'assets/preview-cn.png' : 'assets/preview-en.png';
+  document.getElementById('screenshotDark').srcset =
+    lang === 'zh' ? 'assets/preview-cn-dark.png' : 'assets/preview-en-dark.png';
 
-  // html lang attr + title
   document.documentElement.lang = lang;
   document.title = lang === 'zh'
     ? 'SkillScout — npx skills 桌面图形界面'
     : 'SkillScout — Desktop GUI for npx skills';
-
-  // button label
-  const flag = lang === 'zh' ? '🇺🇸' : '🇨🇳';
-  const label = lang === 'zh' ? 'EN' : '中文';
-  document.querySelector('#langToggle .lang-flag').textContent = flag;
-  document.getElementById('langLabel').textContent = label;
+  document.getElementById('langLabel').textContent = lang === 'zh' ? 'EN' : '中文';
 }
 
 document.getElementById('langToggle').addEventListener('click', () => {
@@ -362,28 +410,29 @@ document.getElementById('langToggle').addEventListener('click', () => {
   applyLang(currentLang);
 });
 
-// Fetch latest release version from GitHub API
 fetch('https://api.github.com/repos/yidasanqian/skillscout/releases/latest')
-  .then(r => r.json())
-  .then(data => {
+  .then((response) => response.json())
+  .then((data) => {
     if (data.tag_name) {
-      document.getElementById('versionBadge').textContent =
-        data.tag_name + ' · macOS · Windows · Linux';
+      document.getElementById('versionBadge').textContent = data.tag_name + ' · macOS · Windows · Linux';
     }
   })
   .catch(() => {});
 
-// Intersection observer for fade-in
-const observer = new IntersectionObserver((entries) => {
-  entries.forEach(e => {
-    if (e.isIntersecting) {
-      e.target.classList.add('visible');
-      observer.unobserve(e.target);
-    }
-  });
-}, { threshold: 0.12 });
-
-document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!reduceMotion && 'IntersectionObserver' in window) {
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.fade-in').forEach((el) => observer.observe(el));
+} else {
+  document.querySelectorAll('.fade-in').forEach((el) => el.classList.add('visible'));
+}
 </script>
 </body>
 </html>

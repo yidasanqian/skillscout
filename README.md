@@ -4,7 +4,7 @@
 
 The cross-platform desktop GUI for the open agent skills tool — `npx skills`.
 
-Search, install, update, and remove Claude Code, Codex, and Cursor agent skills on Windows, macOS, and Linux.
+Search, install, preview, update, and remove Claude Code, Codex, and Cursor agent skills on Windows, macOS, and Linux.
 
 [![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=111111)](https://react.dev/)
@@ -38,6 +38,7 @@ SkillScout 是 `npx skills` 的跨平台桌面图形界面（Windows / macOS / L
 - 支持全局安装与项目范围安装；项目范围安装必须显式选择目标项目目录。
 - 执行安装后自动进入命令日志页，并实时显示 stdout / stderr 输出。
 - 查看已安装技能，并执行更新或移除。
+- 以文件树预览技能内容：左侧目录树，右侧渲染 Markdown、文本与脚本；单文件 512 KB 上限，拒绝路径穿越。
 - 使用 Tauri 官方日志插件将命令日志写入系统应用日志目录。
 - 通过 GitHub Actions 构建 macOS、Windows 和 Linux 桌面包。
 - 支持中文 / English 界面。
