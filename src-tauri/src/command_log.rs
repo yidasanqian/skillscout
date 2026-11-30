@@ -4,7 +4,7 @@ use std::{env, path::Path};
 use tauri::{plugin::TauriPlugin, Runtime};
 use tauri_plugin_log::{Target, TargetKind};
 
-const COMMAND_LOG_TARGET: &str = "skilldeck::command";
+const COMMAND_LOG_TARGET: &str = "skillscout::command";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -124,7 +124,7 @@ export function formatCommand(args: string[]) {
 }
 
 function invokeTauri<T>(command: string, args?: Record<string, unknown>) {
-  requireTauriRuntime("SkillDeck CLI operations");
+  requireTauriRuntime("SkillScout CLI operations");
   return invoke<T>(command, args);
 }
 

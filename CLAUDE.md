@@ -4,7 +4,7 @@
 
 ## 项目概述
 
-SkillDeck 是一个基于 Tauri v2 的桌面应用，为 `npx skills` CLI 工具提供图形界面，支持在全局或项目范围内管理各类 AI Agent（Claude、Codex、Cursor 等）的技能。
+SkillScout 是一个基于 Tauri v2 的桌面应用，为 `npx skills` CLI 工具提供图形界面，支持在全局或项目范围内管理各类 AI Agent（Claude、Codex、Cursor 等）的技能。
 
 ## 常用命令
 

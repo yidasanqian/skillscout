@@ -1,8 +1,10 @@
 <div align="center">
 
-# SkillDeck
+# SkillScout
 
-The desktop GUI for the open agent skills tool — `npx skills`.
+The cross-platform desktop GUI for the open agent skills tool — `npx skills`.
+
+Search, install, update, and remove Claude Code, Codex, and Cursor agent skills on Windows, macOS, and Linux.
 
 [![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=111111)](https://react.dev/)
@@ -12,15 +14,15 @@ The desktop GUI for the open agent skills tool — `npx skills`.
 
 [中文](README.md)
 
-![SkillDeck Preview](assets/preview-en.png)
+![SkillScout Preview](assets/preview-en.png)
 
 </div>
 
-SkillDeck is a cross-platform desktop GUI for `npx skills`, the open agent skills tool. It helps you search, install, inspect, update, remove, and troubleshoot AI Agent skills from a visual desktop interface.
+SkillScout is a cross-platform desktop GUI (Windows / macOS / Linux) for `npx skills`, the open agent skills tool. It helps you search, install, inspect, update, remove, and troubleshoot AI Agent skills from a visual desktop interface.
 
 Upstream: the open agent skills tool — `npx skills`, official CLI [vercel-labs/skills](https://github.com/vercel-labs/skills), skills directory [skills.sh](https://skills.sh).
 
-## Why SkillDeck
+## Why SkillScout
 
 - **Cross-platform desktop app**: built with Tauri v2 for macOS, Windows, and Linux.
 - **Built for `npx skills`**: provides a desktop GUI for the open agent skills tool while executing the official `npx skills` commands instead of redefining install behavior.
@@ -66,16 +68,16 @@ npm run tauri:build
 
 ## Install Scope
 
-SkillDeck follows the official `npx skills` CLI semantics:
+SkillScout follows the official `npx skills` CLI semantics:
 
 - Global install: installs into the selected Agent's user-level skills directory.
-- Project install: runs `npx skills add` from the explicitly selected target project directory, not from the SkillDeck app directory.
+- Project install: runs `npx skills add` from the explicitly selected target project directory, not from the SkillScout app directory.
 
-If an Agent is not detected, SkillDeck does not preselect it as an install target.
+If an Agent is not detected, SkillScout does not preselect it as an install target.
 
 ## Logs
 
-SkillDeck exposes two log surfaces:
+SkillScout exposes two log surfaces:
 
 - UI command log: streams live output while install, update, and remove commands run.
 - Persistent command log: writes command results to the OS app log directory through the official Tauri log plugin.
@@ -84,9 +86,9 @@ The command log file is named `commands.log` and is written to:
 
 | Platform | Path |
 |----------|------|
-| macOS | `~/Library/Logs/com.skilldeck.desktop/commands.log` |
-| Windows | `%LOCALAPPDATA%\com.skilldeck.desktop\logs\commands.log` |
-| Linux | `$XDG_DATA_HOME/com.skilldeck.desktop/logs/commands.log`, or `~/.local/share/com.skilldeck.desktop/logs/commands.log` when `XDG_DATA_HOME` is not set |
+| macOS | `~/Library/Logs/com.skillscout.desktop/commands.log` |
+| Windows | `%LOCALAPPDATA%\com.skillscout.desktop\logs\commands.log` |
+| Linux | `$XDG_DATA_HOME/com.skillscout.desktop/logs/commands.log`, or `~/.local/share/com.skillscout.desktop/logs/commands.log` when `XDG_DATA_HOME` is not set |
 
 ## Stack
 

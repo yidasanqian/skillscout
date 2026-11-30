@@ -1,8 +1,8 @@
 [package]
-name = "skilldeck"
+name = "skillscout"
 version = "0.1.17"
-description = "A lightweight desktop UI wrapper for the official npx skills CLI"
-authors = ["SkillDeck"]
+description = "Cross-platform desktop GUI for the open agent skills tool (npx skills)"
+authors = ["SkillScout"]
 edition = "2021"
 license = "MIT"
 

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "SkillDeck",
+  "productName": "SkillScout",
   "version": "0.1.17",
-  "identifier": "com.skilldeck.desktop",
+  "identifier": "com.skillscout.desktop",
   "build": {
     "beforeDevCommand": "npm run dev -- --port 5173",
     "devUrl": "http://127.0.0.1:5173",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "SkillDeck",
+        "title": "SkillScout",
         "width": 1180,
         "height": 780,
         "minWidth": 980,
@@ -39,7 +39,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERGNDBCQ0ZDOTA3RTdBQ0UKUldUT2VuNlEvTHhBMzdjdG1kZHJYZldtUG5VSnpxM1VCS3c5NDBpSWtSS3pRZ2ZXbG1tQjR6aUwK",
       "endpoints": [
-        "https://github.com/yidasanqian/skilldeck/releases/latest/download/latest.json"
+        "https://github.com/yidasanqian/skillscout/releases/latest/download/latest.json"
       ]
     }
   }

@@ -11,7 +11,7 @@ export function isTauriRuntime() {
 export function requireTauriRuntime(feature: string) {
   if (!isTauriRuntime()) {
     throw new Error(
-      `${feature} requires the Tauri desktop runtime. Start SkillDeck with \`npm run tauri:dev\`.`,
+      `${feature} requires the Tauri desktop runtime. Start SkillScout with \`npm run tauri:dev\`.`,
     );
   }
 }

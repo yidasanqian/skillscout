@@ -2,7 +2,7 @@ import type { Locale } from "../types";
 import { enUS, zhCN } from "./locales";
 
 export const DEFAULT_LOCALE: Locale = "zh-CN";
-export const LOCALE_STORAGE_KEY = "skilldeck:locale";
+export const LOCALE_STORAGE_KEY = "skillscout:locale";
 
 export type TranslationKey = keyof typeof zhCN;
 export type TFunction = (

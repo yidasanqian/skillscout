@@ -12,28 +12,28 @@ if (!artifactsDir) {
 
 const requiredPlatforms = [
   {
-    artifact: "skilldeck-macos-universal",
+    artifact: "skillscout-macos-universal",
     keys: ["darwin-x86_64", "darwin-aarch64"],
-    releaseAssetName: "SkillDeck_universal.app.tar.gz",
+    releaseAssetName: "SkillScout_universal.app.tar.gz",
     signaturePattern: ".app.tar.gz.sig",
   },
   {
-    artifact: "skilldeck-windows-x64",
+    artifact: "skillscout-windows-x64",
     key: "windows-x86_64",
     signaturePatterns: ["-setup.exe.sig"],
   },
   {
-    artifact: "skilldeck-windows-arm64",
+    artifact: "skillscout-windows-arm64",
     key: "windows-aarch64",
     signaturePatterns: ["-setup.exe.sig"],
   },
   {
-    artifact: "skilldeck-linux-x64",
+    artifact: "skillscout-linux-x64",
     key: "linux-x86_64",
     signaturePatterns: [".AppImage.sig"],
   },
   {
-    artifact: "skilldeck-linux-arm64",
+    artifact: "skillscout-linux-arm64",
     key: "linux-aarch64",
     signaturePatterns: [".AppImage.sig"],
   },
@@ -100,7 +100,7 @@ for (const platform of requiredPlatforms) {
 
 const manifest = {
   version,
-  notes: process.env.RELEASE_NOTES ?? "SkillDeck desktop update.",
+  notes: process.env.RELEASE_NOTES ?? "SkillScout desktop update.",
   pub_date: new Date().toISOString(),
   platforms,
 };

@@ -503,7 +503,7 @@ fn main() {
             read_skill_content
         ])
         .run(tauri::generate_context!())
-        .expect("failed to run SkillDeck");
+        .expect("failed to run SkillScout");
 }
 
 #[tauri::command]
@@ -662,7 +662,7 @@ fn skills_agent_catalog_blocking() -> AgentCatalogResponse {
 }
 
 fn run_agent_catalog_command() -> CommandResult {
-    let script_path = env::temp_dir().join(format!("skilldeck-agent-catalog-{}.js", command_id()));
+    let script_path = env::temp_dir().join(format!("skillscout-agent-catalog-{}.js", command_id()));
     if let Err(error) = fs::write(&script_path, AGENT_CATALOG_SCRIPT) {
         return failed_command_result(
             vec!["skills".to_string(), "agent-catalog".to_string()],
@@ -1049,14 +1049,14 @@ fn skill_has_no_linked_agents(request: &SkillRemoveRequest, project_cwd: Option<
 }
 
 fn append_cleanup_command_output(command: &mut CommandResult, cleanup: &CommandResult) {
-    command.stdout.push_str("\nSkillDeck cleanup command:\n");
+    command.stdout.push_str("\nSkillScout cleanup command:\n");
     command.stdout.push_str(&format!(
         "{}\n",
         format_command_for_output(&cleanup.command, &cleanup.args)
     ));
 
     if !cleanup.stdout.trim().is_empty() {
-        command.stdout.push_str("\nSkillDeck cleanup stdout:\n");
+        command.stdout.push_str("\nSkillScout cleanup stdout:\n");
         command.stdout.push_str(&cleanup.stdout);
         if !cleanup.stdout.ends_with('\n') {
             command.stdout.push('\n');
@@ -1064,7 +1064,7 @@ fn append_cleanup_command_output(command: &mut CommandResult, cleanup: &CommandR
     }
 
     if !cleanup.stderr.trim().is_empty() {
-        command.stderr.push_str("\nSkillDeck cleanup stderr:\n");
+        command.stderr.push_str("\nSkillScout cleanup stderr:\n");
         command.stderr.push_str(&cleanup.stderr);
         if !cleanup.stderr.ends_with('\n') {
             command.stderr.push('\n');
@@ -1077,7 +1077,7 @@ fn append_cleanup_command_output(command: &mut CommandResult, cleanup: &CommandR
         command.error = cleanup
             .error
             .clone()
-            .or_else(|| Some("SkillDeck cleanup command failed".to_string()));
+            .or_else(|| Some("SkillScout cleanup command failed".to_string()));
     }
 }
 
@@ -1402,7 +1402,7 @@ where
             }
             if let Some(app) = app.as_ref() {
                 let _ = app.emit(
-                    "skilldeck://command-output",
+                    "skillscout://command-output",
                     CommandOutputEvent {
                         command_id: command_id.clone(),
                         stream,
@@ -1844,7 +1844,7 @@ mod tests {
 
     #[test]
     fn agent_catalog_script_resolves_npx_bin_package_root() {
-        let dir = env::temp_dir().join(format!("skilldeck-npx-bin-test-{}", command_id()));
+        let dir = env::temp_dir().join(format!("skillscout-npx-bin-test-{}", command_id()));
         let bin_dir = dir.join("node_modules").join(".bin");
         let package_dir = dir.join("node_modules").join("skills");
         fs::create_dir_all(&bin_dir).unwrap();
@@ -1880,7 +1880,7 @@ mod tests {
 
     #[test]
     fn agent_catalog_command_uses_script_file_not_eval() {
-        let script_path = env::temp_dir().join("skilldeck-agent-catalog-test.js");
+        let script_path = env::temp_dir().join("skillscout-agent-catalog-test.js");
         let args = build_agent_catalog_args(&script_path);
 
         assert_eq!(args[0..4], ["--yes", "--package", "skills", "node"]);
@@ -2086,7 +2086,7 @@ mod tests {
     fn parse_project_list_output_from_official_cli() {
         let output = r#"[{
             "name": "frontend-design",
-            "path": "D:\\Develop\\CodeProjects\\skilldeck\\.agents\\skills\\frontend-design",
+            "path": "D:\\Develop\\CodeProjects\\skillscout\\.agents\\skills\\frontend-design",
             "scope": "project",
             "agents": ["Codex", "Gemini CLI", "GitHub Copilot", "OpenCode"]
         }]"#;
@@ -2097,7 +2097,7 @@ mod tests {
         assert_eq!(skills[0].name, "frontend-design");
         assert_eq!(
             skills[0].source,
-            "D:\\Develop\\CodeProjects\\skilldeck\\.agents\\skills\\frontend-design"
+            "D:\\Develop\\CodeProjects\\skillscout\\.agents\\skills\\frontend-design"
         );
         assert!(matches!(skills[0].scope, Scope::Project));
         assert_eq!(
@@ -2136,7 +2136,7 @@ mod tests {
 
     #[test]
     fn parse_list_output_falls_back_to_skill_markdown_modified_time() {
-        let dir = env::temp_dir().join(format!("skilldeck-mtime-test-{}", command_id()));
+        let dir = env::temp_dir().join(format!("skillscout-mtime-test-{}", command_id()));
         fs::create_dir(&dir).unwrap();
         fs::write(dir.join("SKILL.md"), "# local\n").unwrap();
         let output = serde_json::json!([{ "name": "local", "path": dir }]).to_string();
@@ -2149,7 +2149,7 @@ mod tests {
 
     #[test]
     fn parse_list_output_does_not_fall_back_without_skill_markdown() {
-        let dir = env::temp_dir().join(format!("skilldeck-no-skill-md-test-{}", command_id()));
+        let dir = env::temp_dir().join(format!("skillscout-no-skill-md-test-{}", command_id()));
         fs::create_dir(&dir).unwrap();
         let output = serde_json::json!([{ "name": "local", "path": dir }]).to_string();
 
@@ -2309,7 +2309,7 @@ mod tests {
     fn project_cwd_for_scope_project_nonexistent_dir_errors() {
         let result = project_cwd_for_scope(
             &Scope::Project,
-            Some("/nonexistent/skilldeck-test-path"),
+            Some("/nonexistent/skillscout-test-path"),
             "op",
         );
         assert!(result.is_err());
@@ -2518,7 +2518,7 @@ mod tests {
 
         append_cleanup_command_output(&mut command, &cleanup);
 
-        assert!(command.stdout.contains("SkillDeck cleanup command:"));
+        assert!(command.stdout.contains("SkillScout cleanup command:"));
         assert!(command.stdout.contains("npx.cmd skills remove x -g -y"));
         assert!(command.stdout.contains("cleanup stdout"));
         assert!(matches!(command.status, CommandStatus::Success));

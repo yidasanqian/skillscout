@@ -28,8 +28,8 @@ import { InstallView } from "./views/InstallView";
 import { SearchView } from "./views/SearchView";
 import { SettingsView } from "./views/SettingsView";
 
-const SETTINGS_STORAGE_KEY = "skilldeck:settings";
-const PROJECT_PATH_STORAGE_KEY = "skilldeck:lastProjectPath";
+const SETTINGS_STORAGE_KEY = "skillscout:settings";
+const PROJECT_PATH_STORAGE_KEY = "skillscout:lastProjectPath";
 
 const defaultSettings: UserSettings = {
   defaultScope: "global",
@@ -346,7 +346,7 @@ export default function App() {
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
-    void listen<CommandOutputEvent>("skilldeck://command-output", (event) => {
+    void listen<CommandOutputEvent>("skillscout://command-output", (event) => {
       appendCommandOutput(event.payload);
     }).then((cleanup) => {
       unlisten = cleanup;

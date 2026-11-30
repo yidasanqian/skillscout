@@ -1,5 +1,5 @@
 {
-  "name": "SkillDeck",
+  "name": "SkillScout",
   "build": {
     "dockerfile": "Dockerfile"
   },

@@ -17,7 +17,7 @@ interface InstallViewProps {
 }
 
 type AgentGroupId = "universal" | "detected" | "other" | "hidden";
-const PROJECT_PATH_STORAGE_KEY = "skilldeck:lastProjectPath";
+const PROJECT_PATH_STORAGE_KEY = "skillscout:lastProjectPath";
 
 function parseSkillNames(input: string) {
   return input

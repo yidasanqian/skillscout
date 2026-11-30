@@ -1,8 +1,10 @@
 <div align="center">
 
-# SkillDeck
+# SkillScout
 
-The desktop GUI for the open agent skills tool — `npx skills`.
+The cross-platform desktop GUI for the open agent skills tool — `npx skills`.
+
+Search, install, update, and remove Claude Code, Codex, and Cursor agent skills on Windows, macOS, and Linux.
 
 [![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=111111)](https://react.dev/)
@@ -14,12 +16,12 @@ The desktop GUI for the open agent skills tool — `npx skills`.
 
 </div>
 
-SkillDeck 是 `npx skills` 的跨平台桌面图形界面。`npx skills` 是 The open agent skills tool，SkillDeck 在此基础上提供可视化的 AI Agent skills 搜索、安装、查看、更新、移除与命令日志能力。
+SkillScout 是 `npx skills` 的跨平台桌面图形界面（Windows / macOS / Linux）。`npx skills` 是 The open agent skills tool，SkillScout 在此基础上提供可视化的 AI Agent skills 搜索、安装、查看、更新、移除与命令日志能力。
 
 上游项目：The open agent skills tool — `npx skills`，官方 CLI [vercel-labs/skills](https://github.com/vercel-labs/skills)，技能目录 [skills.sh](https://skills.sh)。
 
-![SkillDeck Preview](assets/preview-cn.png)
-## 为什么选择 SkillDeck
+![SkillScout Preview](assets/preview-cn.png)
+## 为什么选择 SkillScout
 
 - **跨平台桌面体验**：基于 Tauri v2 构建，面向 macOS、Windows 和 Linux 发布。
 - **面向 `npx skills`**：作为 The open agent skills tool 的桌面 GUI，底层仍执行官方 `npx skills` 命令，不重新定义安装语义。
@@ -65,16 +67,16 @@ npm run tauri:build
 
 ## 安装范围
 
-SkillDeck 保持与官方 `npx skills` CLI 一致的安装语义：
+SkillScout 保持与官方 `npx skills` CLI 一致的安装语义：
 
 - 全局安装：安装到所选 Agent 的用户级 skills 目录。
-- 项目安装：必须先选择目标项目目录，后端会在该目录下执行 `npx skills add`，不会默认安装到 SkillDeck 应用自身目录。
+- 项目安装：必须先选择目标项目目录，后端会在该目录下执行 `npx skills add`，不会默认安装到 SkillScout 应用自身目录。
 
-如果没有检测到某个 Agent，SkillDeck 不会默认选中它作为安装目标。
+如果没有检测到某个 Agent，SkillScout 不会默认选中它作为安装目标。
 
 ## 日志
 
-SkillDeck 有两类日志：
+SkillScout 有两类日志：
 
 - 界面命令日志：安装、更新、移除等命令执行时实时显示输出。
 - 持久化命令日志：通过 Tauri 官方日志插件写入系统应用日志目录，用于排查历史命令执行结果。
@@ -83,9 +85,9 @@ SkillDeck 有两类日志：
 
 | 平台    | 路径                                                                                                                                                 |
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| macOS   | `~/Library/Logs/com.skilldeck.desktop/commands.log`                                                                                                |
-| Windows | `%LOCALAPPDATA%\com.skilldeck.desktop\logs\commands.log`                                                                                           |
-| Linux   | `$XDG_DATA_HOME/com.skilldeck.desktop/logs/commands.log`，未设置 `XDG_DATA_HOME` 时为 `~/.local/share/com.skilldeck.desktop/logs/commands.log` |
+| macOS   | `~/Library/Logs/com.skillscout.desktop/commands.log`                                                                                                |
+| Windows | `%LOCALAPPDATA%\com.skillscout.desktop\logs\commands.log`                                                                                           |
+| Linux   | `$XDG_DATA_HOME/com.skillscout.desktop/logs/commands.log`，未设置 `XDG_DATA_HOME` 时为 `~/.local/share/com.skillscout.desktop/logs/commands.log` |
 
 ## 技术栈
 
