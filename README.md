@@ -6,63 +6,80 @@ The cross-platform desktop GUI for the open agent skills tool — `npx skills`.
 
 Search, install, preview, update, and remove Claude Code, Codex, and Cursor agent skills on Windows, macOS, and Linux.
 
+[![Release](https://img.shields.io/github/v/release/yidasanqian/skillscout?color=0F766E)](https://github.com/yidasanqian/skillscout/releases/latest)
 [![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=111111)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-0F766E)](#发布)
+[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-0F766E)](#release)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](#license)
 
-[English](README.en.md)
+[中文](README.zh-CN.md)
+
+**[⬇ Download the latest release](https://github.com/yidasanqian/skillscout/releases/latest)**
+macOS · Windows · Linux
+
+![SkillScout Preview](docs/assets/preview-en.png)
 
 </div>
 
-SkillScout 是 `npx skills` 的跨平台桌面图形界面（Windows / macOS / Linux）。`npx skills` 是 The open agent skills tool，SkillScout 在此基础上提供可视化的 AI Agent skills 榜单浏览、搜索、安装、查看、更新、移除与命令日志能力。
+SkillScout is a cross-platform desktop GUI (Windows / macOS / Linux) for `npx skills`, the open agent skills tool. It helps you browse skills.sh leaderboards, search, install, inspect, update, remove, and troubleshoot AI Agent skills from a visual desktop interface.
 
-上游项目：The open agent skills tool — `npx skills`，官方 CLI [vercel-labs/skills](https://github.com/vercel-labs/skills)，技能目录 [skills.sh](https://skills.sh)。
+Upstream: the open agent skills tool — `npx skills`, official CLI [vercel-labs/skills](https://github.com/vercel-labs/skills), skills directory [skills.sh](https://skills.sh).
 
-![SkillScout Preview](docs/assets/preview-cn.png)
-## 为什么选择 SkillScout
+## Download
 
-- **跨平台桌面体验**：基于 Tauri v2 构建，面向 macOS、Windows 和 Linux 发布。
-- **面向 `npx skills`**：作为 The open agent skills tool 的桌面 GUI，底层仍执行官方 `npx skills` 命令，不重新定义安装语义。
-- **安装目标明确**：项目范围安装必须选择具体项目目录，避免误装到当前 App 目录。
-- **Agent 选择更安全**：只默认选择已检测到的 Agent，未检测到的目标不会被自动选中。
-- **发现与预览不离开应用**：榜单和搜索结果可以直接在应用内打开 skills.sh 技能页，安装前先看清内容。
-- **代理一处配置**：应用更新、技能安装 / 更新和榜单请求共用设置里的网络代理，需要代理的环境不必再改系统或 git 全局配置。
-- **命令过程可见**：安装开始后自动进入日志页，并实时显示 stdout / stderr。
-- **日志解耦落盘**：通过 Tauri 官方日志插件写入系统应用日志目录，便于排查历史命令。
+| Platform | Package |
+| --- | --- |
+| macOS (universal, Intel + Apple silicon) | `SkillScout_<version>_universal.dmg` |
+| Windows x64 | `SkillScout_<version>_x64-setup.exe` |
+| Windows arm64 | `SkillScout_<version>_arm64-setup.exe` |
+| Linux x64 | `SkillScout_<version>_amd64.AppImage` |
+| Linux arm64 | `SkillScout_<version>_aarch64.AppImage` |
 
-## 功能
+Every release also attaches `SHA256SUMS.txt` with the SHA256 of every bundle, so you can check what you downloaded before running it.
 
-- 检测本机 Node.js、npx 与 `skills` CLI 环境状态。
-- 读取官方 agent catalog，只展示当前已检测到的 Agent。
-- 浏览 skills.sh 榜单：趋势 / 热度两个视图，支持分页加载，本地缓存 5 分钟，命中限流时给出重试提示。
-- 通过 `npx skills find` 搜索可安装技能；搜索结果可直接安装，也可在应用内打开 skills.sh 技能页预览。
-- 支持全局安装与项目范围安装；项目范围安装必须显式选择目标项目目录。
-- 执行安装后自动进入命令日志页，并实时显示 stdout / stderr 输出。
-- 查看已安装技能，并执行更新或移除。
-- 以文件树预览技能内容：左侧目录树，右侧渲染 Markdown、文本与脚本；单文件 512 KB 上限，拒绝路径穿越。
-- 设置里配置网络代理，应用更新、技能安装 / 更新与榜单请求共用同一份配置。
-- 使用 Tauri 官方日志插件将命令日志写入系统应用日志目录。
-- 通过 GitHub Actions 构建 macOS、Windows 和 Linux 桌面包。
-- 支持中文 / English 界面。
+## Why SkillScout
 
-## 运行要求
+- **Cross-platform desktop app**: built with Tauri v2 for macOS, Windows, and Linux.
+- **Built for `npx skills`**: provides a desktop GUI for the open agent skills tool while executing the official `npx skills` commands instead of redefining install behavior.
+- **Explicit install target**: project-scoped installs require a concrete target project directory, so skills are not accidentally installed into the app directory.
+- **Safer Agent selection**: only detected Agents are preselected; unavailable targets are not selected automatically.
+- **Discovery and preview stay in the app**: leaderboard and search results open the skills.sh skill page inside the app, so you can inspect a skill before installing it.
+- **One place for the proxy**: app updates, skill installs / updates, and leaderboard requests share the network proxy from settings, so proxied environments no longer need system or git-wide configuration.
+- **Visible command execution**: installation opens the command log and streams stdout / stderr in real time.
+- **Decoupled persistent logs**: command results are written to the OS app log directory through the official Tauri log plugin.
 
-- Node.js 与 npx
-- Rust 工具链
-- 可访问 npm 与技能来源仓库的网络环境（需要代理时可在设置内配置）
+## Features
 
-## 本地开发
+- Checks local Node.js, npx, and `skills` CLI availability.
+- Loads the official agent catalog and only preselects detected agents.
+- Browses skills.sh leaderboards with trending / hot views, paged loading, a 5-minute local cache, and a retry hint when rate limited.
+- Searches installable skills through `npx skills find`; results can be installed directly or previewed as a skills.sh page inside the app.
+- Supports both global and project-scoped installation; project installs require an explicit target project directory.
+- Opens the command log after installation starts and streams stdout / stderr in real time.
+- Lists installed skills and supports update / remove actions.
+- Previews a skill as a file tree: directory tree on the left, rendered Markdown, text, and scripts on the right; 512 KB per-file cap with path traversal protection.
+- Configures a network proxy in settings, shared by app updates, skill installs / updates, and leaderboard requests.
+- Writes persistent command logs to the OS app log directory through the official Tauri log plugin.
+- Builds desktop bundles for macOS, Windows, and Linux through GitHub Actions.
+- Provides Chinese / English UI.
+
+## Requirements
+
+- Node.js and npx
+- Rust toolchain
+- Network access to npm and skill source repositories (configure a proxy in settings when needed)
+
+## Development
 
 ```bash
 npm install
 npm run tauri:dev
 ```
 
-`npm run tauri:dev` 会启动完整 Tauri 桌面应用和前端热重载。单独运行 `npm run dev` 只会启动 Vite 前端服务，没有 Tauri 运行时，因此桌面 API 调用会失败。
+`npm run tauri:dev` starts the full Tauri desktop app with frontend hot reload. `npm run dev` only starts the Vite frontend server; Tauri API calls will fail without the desktop runtime.
 
-常用检查命令：
+Useful checks:
 
 ```bash
 npm run typecheck
@@ -70,41 +87,41 @@ cargo test --manifest-path src-tauri/Cargo.toml
 npm run tauri:build
 ```
 
-## 安装范围
+## Install Scope
 
-SkillScout 保持与官方 `npx skills` CLI 一致的安装语义：
+SkillScout follows the official `npx skills` CLI semantics:
 
-- 全局安装：安装到所选 Agent 的用户级 skills 目录。
-- 项目安装：必须先选择目标项目目录，后端会在该目录下执行 `npx skills add`，不会默认安装到 SkillScout 应用自身目录。
+- Global install: installs into the selected Agent's user-level skills directory.
+- Project install: runs `npx skills add` from the explicitly selected target project directory, not from the SkillScout app directory.
 
-如果没有检测到某个 Agent，SkillScout 不会默认选中它作为安装目标。
+If an Agent is not detected, SkillScout does not preselect it as an install target.
 
-## 网络代理
+## Network Proxy
 
-在「设置 → 通用 → 网络代理」里填写代理地址，例如 `127.0.0.1:7890`。省略协议时会自动补 `http://`，支持 http / https / socks4 / socks5 / socks5h。
+Set the address under Settings → General → Network proxy, for example `127.0.0.1:7890`. `http://` is assumed when the scheme is omitted, and http / https / socks4 / socks5 / socks5h are accepted.
 
-同一份配置作用于三处：
+The same value is applied to three paths:
 
-- 应用更新（Tauri updater）。
-- 技能安装与更新：注入到 `npx skills` 子进程，`git`、`npm` 与 Node 的请求都会走代理；`~/.gitconfig` 中已有的按站点代理配置仍然优先。
-- skills.sh 榜单请求。
+- App updates (Tauri updater).
+- Skill installs and updates: injected into the `npx skills` child process so git, npm and Node requests use it; per-host proxy entries already present in `~/.gitconfig` still take precedence.
+- skills.sh leaderboard requests.
 
-## 日志
+## Logs
 
-SkillScout 有两类日志：
+SkillScout exposes two log surfaces:
 
-- 界面命令日志：安装、更新、移除等命令执行时实时显示输出。
-- 持久化命令日志：通过 Tauri 官方日志插件写入系统应用日志目录，用于排查历史命令执行结果。
+- UI command log: streams live output while install, update, and remove commands run.
+- Persistent command log: writes command results to the OS app log directory through the official Tauri log plugin.
 
-命令日志文件名为 `commands.log`，默认位置：
+The command log file is named `commands.log` and is written to:
 
-| 平台    | 路径                                                                                                                                                 |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| macOS   | `~/Library/Logs/com.skillscout.desktop/commands.log`                                                                                                |
-| Windows | `%LOCALAPPDATA%\com.skillscout.desktop\logs\commands.log`                                                                                           |
-| Linux   | `$XDG_DATA_HOME/com.skillscout.desktop/logs/commands.log`，未设置 `XDG_DATA_HOME` 时为 `~/.local/share/com.skillscout.desktop/logs/commands.log` |
+| Platform | Path |
+|----------|------|
+| macOS | `~/Library/Logs/com.skillscout.desktop/commands.log` |
+| Windows | `%LOCALAPPDATA%\com.skillscout.desktop\logs\commands.log` |
+| Linux | `$XDG_DATA_HOME/com.skillscout.desktop/logs/commands.log`, or `~/.local/share/com.skillscout.desktop/logs/commands.log` when `XDG_DATA_HOME` is not set |
 
-## 技术栈
+## Stack
 
 - Tauri v2
 - Rust
@@ -113,19 +130,34 @@ SkillScout 有两类日志：
 - Vite
 - official `npx skills` CLI
 
-## 发布
+## Release
 
-仓库包含 GitHub Actions release workflow。推送 `v*` tag 或手动触发 workflow 后，会构建 macOS、Windows 和 Linux 桌面包；tag 触发时会创建 draft release，并上传 Tauri updater 使用的 `latest.json`。
+This repository includes a GitHub Actions release workflow. Pushing a `v*` tag or manually dispatching the workflow builds desktop bundles for macOS, Windows, and Linux; tag builds also create a draft release and upload the Tauri updater `latest.json` asset.
 
-应用内更新从 `v0.1.1` 开始可用；已经安装的 `v0.1.0` 没有 updater，不能自更新到 `v0.1.1`。
+In-app updates are available starting with `v0.1.1`; an installed `v0.1.0` build does not include the updater and cannot update itself to `v0.1.1`.
 
-当前发布包由 GitHub Actions 自动构建。由于项目暂未接入平台代码签名与公证，不同系统可能显示“无法验证开发者”“未知发布者”等安全提示。这表示操作系统无法确认发布者身份；请只从本仓库 GitHub Releases 下载，并在确认来源可信后继续安装。
+Release bundles are built by GitHub Actions. Because the project has not yet integrated platform code signing and notarization, operating systems may show warnings such as "unverified developer" or "unknown publisher". This means the OS cannot verify the publisher identity; only download builds from this repository's GitHub Releases, and continue only after confirming the source is trusted.
 
-遇到系统安全提示时：
+When the operating system shows a security warning:
 
-- macOS：首次打开被拦截后，进入“系统设置”→“隐私与安全性”，在安全提示中选择仍要打开。
-- Windows：如果 SmartScreen 显示未知发布者，确认文件来自本仓库 Releases 后，在提示中选择更多信息并继续运行。
-- Linux：常规安装可使用 `.deb`；应用内更新使用 AppImage 更新包。如果桌面环境阻止启动，请在文件属性中允许作为程序运行，或通过系统软件安装器安装。
+- macOS: after the first launch is blocked, open System Settings > Privacy & Security, then choose to open the app from the security notice.
+- Windows: if SmartScreen shows an unknown publisher warning, confirm the file came from this repository's Releases, then choose More info and continue running it.
+- Linux: run the `.AppImage` build (x64 or arm64) directly; in-app updates replace the AppImage in place. If the desktop environment blocks launch, allow the file to run as a program in file properties.
+
+## Verifying your download
+
+Each release attaches `SHA256SUMS.txt` with the SHA256 of every bundle. Check the file you downloaded before running it:
+
+```bash
+# macOS
+shasum -a 256 -c SHA256SUMS.txt
+
+# Linux
+sha256sum -c SHA256SUMS.txt
+
+# Windows: compare the printed hash with the matching line in SHA256SUMS.txt
+certutil -hashfile SkillScout_<version>_x64-setup.exe SHA256
+```
 
 ## License
 
