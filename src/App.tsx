@@ -395,12 +395,13 @@ export default function App() {
   }
 
   function closeConfirm() {
-    if (!mutationBusy) {
-      setConfirmState(null);
-    }
+    // 确认框只在没有任务执行时存在：确认后它立即关闭，任务才开始跑。
+    // 因此关闭永远安全，不再被 mutationBusy 卡住。
+    setConfirmState(null);
   }
 
   function requestInstall(request: SkillInstallRequest) {
+    if (mutationBusy) return;
     const args = buildInstallArgs(request);
     setConfirmState({
       title: t("confirm.installTitle"),
@@ -436,6 +437,7 @@ export default function App() {
   }
 
   function requestRemove(skill: SkillRecord) {
+    if (mutationBusy) return;
     const request = {
       skillName: skill.name,
       agents: skill.agents,
@@ -472,6 +474,7 @@ export default function App() {
   }
 
   function requestUpdate(skill: SkillRecord) {
+    if (mutationBusy) return;
     const request = {
       skillName: skill.name,
       agents: skill.agents,
@@ -735,6 +738,7 @@ export default function App() {
             skills={installedSkills}
             rawOutput={installedRawOutput}
             loading={installedLoading}
+            busy={mutationBusy}
             parsed={installedParsed}
             defaultScope={settings.defaultScope}
             agentCatalog={agentCatalog}
@@ -805,13 +809,14 @@ export default function App() {
           installDefaults={installDefaults}
           agentMetadataLoading={agentMetadataLoading}
           canMutate={canMutate}
+          busy={mutationBusy}
           t={t}
           onInstall={requestInstall}
           onCancel={closeInstallSheet}
         />
       </Sheet>
 
-      <ConfirmDialog state={confirmState} t={t} busy={mutationBusy} onClose={closeConfirm} />
+      <ConfirmDialog state={confirmState} t={t} onClose={closeConfirm} />
       <SkillPreviewDialog
         state={previewState}
         t={t}

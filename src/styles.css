@@ -1021,6 +1021,11 @@ input:focus-visible {
   color: var(--accent);
 }
 
+.icon-btn[disabled] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
 .icon-btn--danger:hover {
   background: var(--red-soft);
   color: var(--red);

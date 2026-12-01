@@ -17,11 +17,10 @@ export interface ConfirmDialogState {
 interface ConfirmDialogProps {
   state: ConfirmDialogState | null;
   t: TFunction;
-  busy: boolean;
   onClose: () => void;
 }
 
-export function ConfirmDialog({ state, t, busy, onClose }: ConfirmDialogProps) {
+export function ConfirmDialog({ state, t, onClose }: ConfirmDialogProps) {
   return (
     <Sheet
       open={Boolean(state)}
@@ -30,7 +29,7 @@ export function ConfirmDialog({ state, t, busy, onClose }: ConfirmDialogProps) {
       closeLabel={t("common.close")}
       onClose={onClose}
       onKeyDown={(event) => {
-        if (event.key !== "Enter" || busy || !state) return;
+        if (event.key !== "Enter" || !state) return;
         if (event.target instanceof HTMLElement && event.target.closest("button")) return;
         event.preventDefault();
         void state.onConfirm();
@@ -61,7 +60,7 @@ export function ConfirmDialog({ state, t, busy, onClose }: ConfirmDialogProps) {
             </div>
           </div>
           <div className="sheet__footer">
-            <button className="btn btn--secondary" type="button" onClick={onClose} disabled={busy}>
+            <button className="btn btn--secondary" type="button" onClick={onClose}>
               {t("common.cancel")}
             </button>
             <button
@@ -69,9 +68,8 @@ export function ConfirmDialog({ state, t, busy, onClose }: ConfirmDialogProps) {
               type="button"
               data-autofocus
               onClick={() => void state.onConfirm()}
-              disabled={busy}
             >
-              {busy ? t("common.running") : state.confirmLabel}
+              {state.confirmLabel}
             </button>
           </div>
         </>

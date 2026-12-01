@@ -22,6 +22,7 @@ interface InstallViewProps {
   installDefaults: InstallDefaultsResponse;
   agentMetadataLoading: boolean;
   canMutate: boolean;
+  busy: boolean;
   t: TFunction;
   onInstall: (request: SkillInstallRequest) => void;
   onCancel: () => void;
@@ -103,6 +104,7 @@ export function InstallView({
   installDefaults,
   agentMetadataLoading,
   canMutate,
+  busy,
   t,
   onInstall,
   onCancel,
@@ -450,7 +452,7 @@ export function InstallView({
             className="btn btn--primary"
             type="button"
             onClick={() => onInstall(request)}
-            disabled={!canMutate || Boolean(error)}
+            disabled={!canMutate || busy || Boolean(error)}
           >
             <Download size={13} />
             {t("install.ready")}

@@ -15,6 +15,7 @@ interface InstalledViewProps {
   skills: SkillRecord[];
   rawOutput: string;
   loading: boolean;
+  busy: boolean;
   parsed: boolean;
   defaultScope: Scope;
   agentCatalog: AgentCatalogResponse;
@@ -96,6 +97,7 @@ export function InstalledView({
   skills,
   rawOutput,
   loading,
+  busy,
   parsed,
   defaultScope,
   agentCatalog,
@@ -238,7 +240,8 @@ export function InstalledView({
                     type="button"
                     onClick={() => onUpdate(skill)}
                     aria-label={t("common.update")}
-                    title={t("common.update")}
+                    title={busy ? t("common.running") : t("common.update")}
+                    disabled={busy}
                   >
                     <Upload size={14} />
                   </button>
@@ -247,7 +250,8 @@ export function InstalledView({
                     type="button"
                     onClick={() => onRemove(skill)}
                     aria-label={t("common.remove")}
-                    title={t("common.remove")}
+                    title={busy ? t("common.running") : t("common.remove")}
+                    disabled={busy}
                   >
                     <Trash2 size={14} />
                   </button>
