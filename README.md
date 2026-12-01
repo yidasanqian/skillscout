@@ -20,7 +20,7 @@ SkillScout 是 `npx skills` 的跨平台桌面图形界面（Windows / macOS / L
 
 上游项目：The open agent skills tool — `npx skills`，官方 CLI [vercel-labs/skills](https://github.com/vercel-labs/skills)，技能目录 [skills.sh](https://skills.sh)。
 
-![SkillScout Preview](assets/preview-cn.png)
+![SkillScout Preview](assets/preview.png)
 ## 为什么选择 SkillScout
 
 - **跨平台桌面体验**：基于 Tauri v2 构建，面向 macOS、Windows 和 Linux 发布。

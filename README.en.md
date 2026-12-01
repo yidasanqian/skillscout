@@ -14,7 +14,7 @@ Search, install, preview, update, and remove Claude Code, Codex, and Cursor agen
 
 [中文](README.md)
 
-![SkillScout Preview](assets/preview-en.png)
+![SkillScout Preview](assets/preview.png)
 
 </div>
 
