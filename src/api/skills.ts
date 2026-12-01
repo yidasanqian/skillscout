@@ -107,11 +107,8 @@ export function buildRemoveArgs(request: SkillRemoveRequest) {
 }
 
 export function buildUpdateArgs(request: SkillUpdateRequest) {
+  // update 不接受 --agent：CLI 会把它当未知选项，后面的值退化成 skill 名。
   const args = buildSkillsCommandArgs(["update", request.skillName]);
-
-  request.agents.forEach((agent) => {
-    args.push("--agent", toAgentCliId(agent));
-  });
 
   args.push(request.scope === "global" ? "-g" : "-p");
   args.push("-y");

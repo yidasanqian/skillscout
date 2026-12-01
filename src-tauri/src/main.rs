@@ -1132,8 +1132,8 @@ fn build_remove_args_with_agents(
 }
 
 fn build_update_args(request: &SkillUpdateRequest) -> Vec<String> {
+    // update 不接受 --agent：CLI 会把它当未知选项，其值退化成 skill 名。
     let mut args = skills_command_args(["update".to_string(), request.skill_name.clone()]);
-    append_agents(&mut args, &request.agents);
     args.push(request.scope.flag().to_string());
     args.push("-y".to_string());
     args
@@ -2873,14 +2873,14 @@ mod tests {
         };
         let args = build_update_args(&req);
         assert_eq!(&args[..4], &["--yes", "skills", "update", "my-skill"]);
-        assert!(args.contains(&"--agent".to_string()));
-        assert!(args.contains(&"cursor".to_string()));
+        assert!(!args.contains(&"--agent".to_string()));
+        assert!(!args.contains(&"cursor".to_string()));
         assert!(args.contains(&"-g".to_string()));
         assert!(args.contains(&"-y".to_string()));
     }
 
     #[test]
-    fn build_update_args_normalizes_agents() {
+    fn build_update_args_ignores_agents() {
         let req = SkillUpdateRequest {
             skill_name: "x".to_string(),
             agents: vec!["GitHub Copilot".to_string()],
@@ -2889,7 +2889,9 @@ mod tests {
             command_id: None,
         };
         let args = build_update_args(&req);
-        let idx = args.iter().position(|a| a == "--agent").unwrap();
-        assert_eq!(args[idx + 1], "github-copilot");
+        assert_eq!(
+            args,
+            vec!["--yes", "skills", "update", "x", "-g", "-y"]
+        );
     }
 }

@@ -156,10 +156,10 @@ describe("buildUpdateArgs", () => {
     expect(args).toContain("-y");
   });
 
-  it("lowercases agent names", () => {
+  it("does not pass agent flags to the CLI", () => {
     const args = buildUpdateArgs({ skillName: "x", agents: ["OpenClaw"], scope: "global" });
-    const idx = args.indexOf("--agent");
-    expect(args[idx + 1]).toBe("openclaw");
+    expect(args).not.toContain("--agent");
+    expect(args).not.toContain("openclaw");
   });
 
   it("uses -p for project scope", () => {
