@@ -16,17 +16,19 @@ Search, install, preview, update, and remove Claude Code, Codex, and Cursor agen
 
 </div>
 
-SkillScout 是 `npx skills` 的跨平台桌面图形界面（Windows / macOS / Linux）。`npx skills` 是 The open agent skills tool，SkillScout 在此基础上提供可视化的 AI Agent skills 搜索、安装、查看、更新、移除与命令日志能力。
+SkillScout 是 `npx skills` 的跨平台桌面图形界面（Windows / macOS / Linux）。`npx skills` 是 The open agent skills tool，SkillScout 在此基础上提供可视化的 AI Agent skills 榜单浏览、搜索、安装、查看、更新、移除与命令日志能力。
 
 上游项目：The open agent skills tool — `npx skills`，官方 CLI [vercel-labs/skills](https://github.com/vercel-labs/skills)，技能目录 [skills.sh](https://skills.sh)。
 
-![SkillScout Preview](assets/preview.png)
+![SkillScout Preview](docs/assets/preview-cn.png)
 ## 为什么选择 SkillScout
 
 - **跨平台桌面体验**：基于 Tauri v2 构建，面向 macOS、Windows 和 Linux 发布。
 - **面向 `npx skills`**：作为 The open agent skills tool 的桌面 GUI，底层仍执行官方 `npx skills` 命令，不重新定义安装语义。
 - **安装目标明确**：项目范围安装必须选择具体项目目录，避免误装到当前 App 目录。
 - **Agent 选择更安全**：只默认选择已检测到的 Agent，未检测到的目标不会被自动选中。
+- **发现与预览不离开应用**：榜单和搜索结果可以直接在应用内打开 skills.sh 技能页，安装前先看清内容。
+- **代理一处配置**：应用更新、技能安装 / 更新和榜单请求共用设置里的网络代理，需要代理的环境不必再改系统或 git 全局配置。
 - **命令过程可见**：安装开始后自动进入日志页，并实时显示 stdout / stderr。
 - **日志解耦落盘**：通过 Tauri 官方日志插件写入系统应用日志目录，便于排查历史命令。
 
@@ -34,11 +36,13 @@ SkillScout 是 `npx skills` 的跨平台桌面图形界面（Windows / macOS / L
 
 - 检测本机 Node.js、npx 与 `skills` CLI 环境状态。
 - 读取官方 agent catalog，只展示当前已检测到的 Agent。
-- 通过 `npx skills find` 搜索可安装技能。
+- 浏览 skills.sh 榜单：趋势 / 热度两个视图，支持分页加载，本地缓存 5 分钟，命中限流时给出重试提示。
+- 通过 `npx skills find` 搜索可安装技能；搜索结果可直接安装，也可在应用内打开 skills.sh 技能页预览。
 - 支持全局安装与项目范围安装；项目范围安装必须显式选择目标项目目录。
 - 执行安装后自动进入命令日志页，并实时显示 stdout / stderr 输出。
 - 查看已安装技能，并执行更新或移除。
 - 以文件树预览技能内容：左侧目录树，右侧渲染 Markdown、文本与脚本；单文件 512 KB 上限，拒绝路径穿越。
+- 设置里配置网络代理，应用更新、技能安装 / 更新与榜单请求共用同一份配置。
 - 使用 Tauri 官方日志插件将命令日志写入系统应用日志目录。
 - 通过 GitHub Actions 构建 macOS、Windows 和 Linux 桌面包。
 - 支持中文 / English 界面。
@@ -47,7 +51,7 @@ SkillScout 是 `npx skills` 的跨平台桌面图形界面（Windows / macOS / L
 
 - Node.js 与 npx
 - Rust 工具链
-- 可访问 npm 与技能来源仓库的网络环境
+- 可访问 npm 与技能来源仓库的网络环境（需要代理时可在设置内配置）
 
 ## 本地开发
 
@@ -74,6 +78,16 @@ SkillScout 保持与官方 `npx skills` CLI 一致的安装语义：
 - 项目安装：必须先选择目标项目目录，后端会在该目录下执行 `npx skills add`，不会默认安装到 SkillScout 应用自身目录。
 
 如果没有检测到某个 Agent，SkillScout 不会默认选中它作为安装目标。
+
+## 网络代理
+
+在「设置 → 通用 → 网络代理」里填写代理地址，例如 `127.0.0.1:7890`。省略协议时会自动补 `http://`，支持 http / https / socks4 / socks5 / socks5h。
+
+同一份配置作用于三处：
+
+- 应用更新（Tauri updater）。
+- 技能安装与更新：注入到 `npx skills` 子进程，`git`、`npm` 与 Node 的请求都会走代理；`~/.gitconfig` 中已有的按站点代理配置仍然优先。
+- skills.sh 榜单请求。
 
 ## 日志
 

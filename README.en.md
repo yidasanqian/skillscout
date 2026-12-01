@@ -14,11 +14,11 @@ Search, install, preview, update, and remove Claude Code, Codex, and Cursor agen
 
 [中文](README.md)
 
-![SkillScout Preview](assets/preview.png)
+![SkillScout Preview](docs/assets/preview-en.png)
 
 </div>
 
-SkillScout is a cross-platform desktop GUI (Windows / macOS / Linux) for `npx skills`, the open agent skills tool. It helps you search, install, inspect, update, remove, and troubleshoot AI Agent skills from a visual desktop interface.
+SkillScout is a cross-platform desktop GUI (Windows / macOS / Linux) for `npx skills`, the open agent skills tool. It helps you browse skills.sh leaderboards, search, install, inspect, update, remove, and troubleshoot AI Agent skills from a visual desktop interface.
 
 Upstream: the open agent skills tool — `npx skills`, official CLI [vercel-labs/skills](https://github.com/vercel-labs/skills), skills directory [skills.sh](https://skills.sh).
 
@@ -28,6 +28,8 @@ Upstream: the open agent skills tool — `npx skills`, official CLI [vercel-labs
 - **Built for `npx skills`**: provides a desktop GUI for the open agent skills tool while executing the official `npx skills` commands instead of redefining install behavior.
 - **Explicit install target**: project-scoped installs require a concrete target project directory, so skills are not accidentally installed into the app directory.
 - **Safer Agent selection**: only detected Agents are preselected; unavailable targets are not selected automatically.
+- **Discovery and preview stay in the app**: leaderboard and search results open the skills.sh skill page inside the app, so you can inspect a skill before installing it.
+- **One place for the proxy**: app updates, skill installs / updates, and leaderboard requests share the network proxy from settings, so proxied environments no longer need system or git-wide configuration.
 - **Visible command execution**: installation opens the command log and streams stdout / stderr in real time.
 - **Decoupled persistent logs**: command results are written to the OS app log directory through the official Tauri log plugin.
 
@@ -35,11 +37,13 @@ Upstream: the open agent skills tool — `npx skills`, official CLI [vercel-labs
 
 - Checks local Node.js, npx, and `skills` CLI availability.
 - Loads the official agent catalog and only preselects detected agents.
-- Searches installable skills through `npx skills find`.
+- Browses skills.sh leaderboards with trending / hot views, paged loading, a 5-minute local cache, and a retry hint when rate limited.
+- Searches installable skills through `npx skills find`; results can be installed directly or previewed as a skills.sh page inside the app.
 - Supports both global and project-scoped installation; project installs require an explicit target project directory.
 - Opens the command log after installation starts and streams stdout / stderr in real time.
 - Lists installed skills and supports update / remove actions.
 - Previews a skill as a file tree: directory tree on the left, rendered Markdown, text, and scripts on the right; 512 KB per-file cap with path traversal protection.
+- Configures a network proxy in settings, shared by app updates, skill installs / updates, and leaderboard requests.
 - Writes persistent command logs to the OS app log directory through the official Tauri log plugin.
 - Builds desktop bundles for macOS, Windows, and Linux through GitHub Actions.
 - Provides Chinese / English UI.
@@ -48,7 +52,7 @@ Upstream: the open agent skills tool — `npx skills`, official CLI [vercel-labs
 
 - Node.js and npx
 - Rust toolchain
-- Network access to npm and skill source repositories
+- Network access to npm and skill source repositories (configure a proxy in settings when needed)
 
 ## Development
 
@@ -75,6 +79,16 @@ SkillScout follows the official `npx skills` CLI semantics:
 - Project install: runs `npx skills add` from the explicitly selected target project directory, not from the SkillScout app directory.
 
 If an Agent is not detected, SkillScout does not preselect it as an install target.
+
+## Network Proxy
+
+Set the address under Settings → General → Network proxy, for example `127.0.0.1:7890`. `http://` is assumed when the scheme is omitted, and http / https / socks4 / socks5 / socks5h are accepted.
+
+The same value is applied to three paths:
+
+- App updates (Tauri updater).
+- Skill installs and updates: injected into the `npx skills` child process so git, npm and Node requests use it; per-host proxy entries already present in `~/.gitconfig` still take precedence.
+- skills.sh leaderboard requests.
 
 ## Logs
 
