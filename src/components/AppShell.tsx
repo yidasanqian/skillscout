@@ -8,6 +8,7 @@ import {
   Settings,
   Square,
   TerminalSquare,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -47,6 +48,7 @@ const isDesktopRuntime = isTauriRuntime();
 
 const navItems: Array<{ id: ViewId; icon: typeof Home; labelKey: Parameters<TFunction>[0] }> = [
   { id: "dashboard", icon: Home, labelKey: "nav.dashboard" },
+  { id: "discover", icon: TrendingUp, labelKey: "nav.discover" },
   { id: "search", icon: Search, labelKey: "nav.search" },
   { id: "installed", icon: PackageCheck, labelKey: "nav.installed" },
 ];

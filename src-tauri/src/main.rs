@@ -12,7 +12,7 @@ use std::{
     io::{BufRead, BufReader, Read},
     path::{Component, Path, PathBuf},
     process::{Command, Stdio},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -567,6 +567,89 @@ struct AgentMetadataResponse {
     install_defaults: InstallDefaultsResponse,
 }
 
+const SKILLS_SH_API: &str = "https://www.skills.sh/api/skills";
+const SKILLS_SH_VIEWS: [&str; 3] = ["trending", "hot", "all-time"];
+const SKILLS_SH_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// skills.sh 榜单接口 `/api/skills/{view}/{page}` 的单条记录。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LeaderboardSkill {
+    source: String,
+    skill_id: String,
+    name: String,
+    #[serde(default)]
+    installs: u64,
+    #[serde(default)]
+    is_official: bool,
+    installs_yesterday: Option<u64>,
+    change: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LeaderboardPage {
+    #[serde(default)]
+    skills: Vec<LeaderboardSkill>,
+    #[serde(default)]
+    total: u64,
+    #[serde(default)]
+    has_more: bool,
+    #[serde(default)]
+    page: u32,
+}
+
+fn leaderboard_client() -> &'static reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .timeout(SKILLS_SH_TIMEOUT)
+            .user_agent(concat!("SkillScout/", env!("CARGO_PKG_VERSION")))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new())
+    })
+}
+
+fn parse_leaderboard_view(view: &str) -> Result<&str, String> {
+    if SKILLS_SH_VIEWS.contains(&view) {
+        Ok(view)
+    } else {
+        Err(format!("未知榜单视图：{view}"))
+    }
+}
+
+#[tauri::command]
+async fn skills_leaderboard(view: String, page: u32) -> Result<LeaderboardPage, String> {
+    let view = parse_leaderboard_view(&view)?;
+
+    let response = leaderboard_client()
+        .get(format!("{SKILLS_SH_API}/{view}/{page}"))
+        .send()
+        .await
+        .map_err(|error| format!("请求 skills.sh 失败：{error}"))?;
+
+    let status = response.status();
+    if !status.is_success() {
+        let retry_after = response
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse::<u64>().ok());
+        return Err(match status.as_u16() {
+            429 => match retry_after {
+                Some(seconds) => format!("skills.sh 限流（30 次/分钟），{seconds} 秒后重试"),
+                None => "skills.sh 限流（30 次/分钟），稍后重试".to_string(),
+            },
+            _ => format!("skills.sh 返回 {status}"),
+        });
+    }
+
+    response
+        .json::<LeaderboardPage>()
+        .await
+        .map_err(|error| format!("解析 skills.sh 响应失败：{error}"))
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(command_log::plugin())
@@ -580,6 +663,7 @@ fn main() {
             skills_agent_catalog,
             skills_install_defaults,
             skills_find,
+            skills_leaderboard,
             skills_list,
             skills_add,
             skills_remove,
@@ -2097,6 +2181,48 @@ mod tests {
             results[0].page_url.as_deref(),
             Some("https://www.skills.sh/anthropics/skills/frontend-design")
         );
+    }
+
+    #[test]
+    fn parses_leaderboard_page_payload() {
+        let payload = r#"{"skills":[
+            {"source":"uxpilot-ai/frontend-design-skill","skillId":"ui-design","name":"ui-design","installs":45210},
+            {"source":"mattpocock/skills","skillId":"perfect-docs","name":"perfect-docs","installs":60,"installsYesterday":0,"change":-3,"isOfficial":true}
+        ],"total":9973,"hasMore":true,"page":3}"#;
+
+        let page: LeaderboardPage =
+            serde_json::from_str(payload).expect("leaderboard payload should parse");
+
+        assert_eq!(page.total, 9973);
+        assert!(page.has_more);
+        assert_eq!(page.page, 3);
+        assert_eq!(page.skills.len(), 2);
+        assert_eq!(page.skills[0].installs, 45210);
+        assert!(page.skills[0].change.is_none());
+        assert_eq!(page.skills[1].change, Some(-3));
+        assert_eq!(page.skills[1].installs_yesterday, Some(0));
+        assert!(page.skills[1].is_official);
+    }
+
+    /// 真实网络校验，按需运行：`cargo test fetch_live_leaderboard -- --ignored --nocapture`。
+    #[test]
+    #[ignore]
+    fn fetch_live_leaderboard() {
+        for view in ["trending", "hot"] {
+            let page = tauri::async_runtime::block_on(skills_leaderboard(view.to_string(), 0))
+                .unwrap_or_else(|error| panic!("{view} 请求失败：{error}"));
+            assert!(!page.skills.is_empty(), "{view} 返回空列表");
+            assert!(page.total > page.skills.len() as u64, "{view} total 应大于首页条数");
+            println!("{view}: first={} total={} hasMore={}", page.skills[0].name, page.total, page.has_more);
+        }
+    }
+
+    #[test]
+    fn only_accepts_known_leaderboard_views() {
+        assert_eq!(parse_leaderboard_view("trending"), Ok("trending"));
+        assert_eq!(parse_leaderboard_view("hot"), Ok("hot"));
+        assert!(parse_leaderboard_view("foo").is_err());
+        assert!(parse_leaderboard_view("../v1/skills").is_err());
     }
 
     #[test]

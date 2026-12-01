@@ -1,6 +1,6 @@
 export type Locale = "zh-CN" | "en-US";
 
-export type ViewId = "dashboard" | "search" | "installed" | "settings";
+export type ViewId = "dashboard" | "discover" | "search" | "installed" | "settings";
 
 export type Scope = "global" | "project";
 
@@ -90,6 +90,26 @@ export interface SkillSearchResult {
   tags?: string[];
   pageUrl?: string;
   rawLine: string;
+}
+
+/** skills.sh 榜单视图：trending 为近期增长，hot 为最近一小时对比昨天同一小时。 */
+export type LeaderboardView = "trending" | "hot";
+
+export interface LeaderboardSkill {
+  source: string;
+  skillId: string;
+  name: string;
+  installs: number;
+  isOfficial?: boolean;
+  installsYesterday?: number;
+  change?: number;
+}
+
+export interface LeaderboardPage {
+  skills: LeaderboardSkill[];
+  total: number;
+  hasMore: boolean;
+  page: number;
 }
 
 export interface SkillRecord {

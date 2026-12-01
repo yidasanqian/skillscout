@@ -796,6 +796,42 @@ input:focus-visible {
   opacity: 1;
 }
 
+/* ───────────────────────── Leaderboard ───────────────────────── */
+.row--rank {
+  gap: 10px;
+}
+
+.row--rank .row__meta {
+  align-self: center;
+}
+
+.leaderboard-rank {
+  flex: none;
+  width: 22px;
+  padding-top: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--label-3);
+}
+
+.leaderboard-change {
+  flex: none;
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+}
+
+.leaderboard-more {
+  display: flex;
+  justify-content: center;
+  padding: 10px 14px;
+  border-top: 1px solid var(--separator);
+}
+
 /* ───────────────────────── Icon tile ───────────────────────── */
 .icon-tile {
   width: 24px;

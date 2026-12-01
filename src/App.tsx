@@ -33,6 +33,7 @@ import type {
   ViewId,
 } from "./types";
 import { DashboardView } from "./views/DashboardView";
+import { DiscoverView } from "./views/DiscoverView";
 import { InstalledView } from "./views/InstalledView";
 import { InstallView } from "./views/InstallView";
 import { SearchView } from "./views/SearchView";
@@ -693,6 +694,17 @@ export default function App() {
             onReloadAgents={() => void loadAgentMetadata()}
             onCheckAppUpdate={() => void checkAppUpdate()}
             onOpenLog={openLog}
+          />
+        </div>
+
+        <div className={`view-pane ${activeView === "discover" ? "is-active" : ""}`}>
+          <DiscoverView
+            api={api}
+            active={activeView === "discover"}
+            canMutate={canMutate}
+            t={t}
+            onPrepareInstall={prepareInstall}
+            onPreviewPage={previewSkillPage}
           />
         </div>
 

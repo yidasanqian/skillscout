@@ -4,6 +4,8 @@ import type {
   CheckEnvironmentResponse,
   CommandResult,
   InstallDefaultsResponse,
+  LeaderboardPage,
+  LeaderboardView,
   Scope,
   SkillInstallRequest,
   SkillRemoveRequest,
@@ -22,6 +24,7 @@ export interface SkillsApi {
   skillsAgentCatalog(): Promise<AgentCatalogResponse>;
   skillsInstallDefaults(): Promise<InstallDefaultsResponse>;
   skillsFind(query: string): Promise<SkillsFindResponse>;
+  skillsLeaderboard(view: LeaderboardView, page: number): Promise<LeaderboardPage>;
   skillsList(scope: Scope, agents: string[], projectPath?: string): Promise<SkillsListResponse>;
   skillsAdd(request: SkillInstallRequest): Promise<SkillsMutationResponse>;
   skillsRemove(request: SkillRemoveRequest): Promise<SkillsMutationResponse>;
@@ -122,8 +125,12 @@ export function formatCommand(args: string[]) {
     .join(" ")}`;
 }
 
-function invokeTauri<T>(command: string, args?: Record<string, unknown>) {
-  requireTauriRuntime("SkillScout CLI operations");
+function invokeTauri<T>(
+  command: string,
+  args?: Record<string, unknown>,
+  purpose = "SkillScout CLI operations",
+) {
+  requireTauriRuntime(purpose);
   return invoke<T>(command, args);
 }
 
@@ -143,6 +150,9 @@ function createTauriSkillsApi(): SkillsApi {
     },
     skillsFind(query) {
       return invokeTauri<SkillsFindResponse>("skills_find", { query });
+    },
+    skillsLeaderboard(view, page) {
+      return invokeTauri<LeaderboardPage>("skills_leaderboard", { view, page }, "skills.sh leaderboard");
     },
     skillsList(scope, agents, projectPath) {
       return invokeTauri<SkillsListResponse>("skills_list", { scope, agents, projectPath });
