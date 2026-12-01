@@ -656,6 +656,7 @@ export default function App() {
           <SettingsView
             locale={locale}
             settings={settings}
+            environment={environment}
             agentCatalog={agentCatalog}
             agentMetadataLoading={agentMetadataLoading}
             appUpdate={appUpdate}

@@ -15,12 +15,20 @@ import { Group } from "../components/Panel";
 import { Segmented } from "../components/Segmented";
 import { StatusDot } from "../components/StatusDot";
 import type { TFunction } from "../i18n";
-import type { AgentCatalogResponse, AppUpdateState, Locale, Scope, UserSettings } from "../types";
+import type {
+  AgentCatalogResponse,
+  AppUpdateState,
+  EnvironmentStatus,
+  Locale,
+  Scope,
+  UserSettings,
+} from "../types";
 
 interface SettingsViewProps {
   locale: Locale;
   settings: UserSettings;
   agentCatalog: AgentCatalogResponse;
+  environment: EnvironmentStatus;
   agentMetadataLoading: boolean;
   appUpdate: AppUpdateState;
   t: TFunction;
@@ -75,6 +83,7 @@ export function SettingsView({
   locale,
   settings,
   agentCatalog,
+  environment,
   agentMetadataLoading,
   appUpdate,
   t,
@@ -289,22 +298,23 @@ export function SettingsView({
           <CopyButton
             t={t}
             label={t("common.copy")}
-            value={() => [
-              "/opt/homebrew/bin",
-              "/usr/local/bin",
-              "/usr/bin",
-              "/bin",
-              "~/.volta/bin",
-              "%APPDATA%\\npm",
-            ].join("\n")}
+            value={() => environment.pathPreview.join("\n")}
           />
         }
       >
-        {["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "~/.volta/bin", "%APPDATA%\\npm"].map((path) => (
-          <div className="setting-row" key={path}>
-            <span className="row__title mono">{path}</span>
+        {environment.pathPreview.length === 0 ? (
+          <div className="setting-row">
+            <span className="row__value">{t("common.none")}</span>
           </div>
-        ))}
+        ) : (
+          environment.pathPreview.map((path) => (
+            <div className="setting-row" key={path}>
+              <span className="row__title mono" title={path}>
+                {path}
+              </span>
+            </div>
+          ))
+        )}
       </Group>
     </div>
   );
