@@ -88,7 +88,7 @@ export interface SkillSearchResult {
   source: string;
   description: string;
   tags?: string[];
-  installHint?: string;
+  pageUrl?: string;
   rawLine: string;
 }
 

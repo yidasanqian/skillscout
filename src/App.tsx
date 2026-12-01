@@ -2,12 +2,19 @@ import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { createAppUpdateApi } from "./api/appUpdate";
+import {
+  createSkillPagePreviewApi,
+  openPageInBrowser,
+  skillPageUrl,
+  type PageBounds,
+} from "./api/preview";
 import { buildInstallArgs, buildRemoveArgs, buildUpdateArgs, createSkillsApi } from "./api/skills";
 import { AppShell } from "./components/AppShell";
 import { CommandDrawer, type CommandLogFocus } from "./components/CommandDrawer";
 import { ConfirmDialog, type ConfirmDialogState } from "./components/ConfirmDialog";
 import { Sheet } from "./components/Sheet";
 import { SkillPreviewDialog, type SkillPreviewState } from "./components/SkillPreviewDialog";
+import { SkillPagePreview, type PagePreviewState } from "./components/SkillPagePreview";
 import { createTranslator, getInitialLocale, persistLocale } from "./i18n";
 import type {
   AgentCatalogResponse,
@@ -21,6 +28,7 @@ import type {
   Scope,
   SkillInstallRequest,
   SkillRecord,
+  SkillSearchResult,
   UserSettings,
   ViewId,
 } from "./types";
@@ -113,6 +121,8 @@ function isTauriRuntimeError(message: string) {
 export default function App() {
   const api = useMemo(() => createSkillsApi(), []);
   const appUpdateApi = useMemo(() => createAppUpdateApi(), []);
+  const pagePreviewApi = useMemo(() => createSkillPagePreviewApi(), []);
+  const [pagePreview, setPagePreview] = useState<PagePreviewState | null>(null);
   const [activeView, setActiveView] = useState<ViewId>("dashboard");
   const [locale, setLocaleState] = useState<Locale>(() => getInitialLocale());
   const t = useMemo(() => createTranslator(locale), [locale]);
@@ -139,6 +149,8 @@ export default function App() {
   const [appUpdate, setAppUpdate] = useState<AppUpdateState>(initialAppUpdateState);
   const installedRequestId = useRef(0);
   const updateProxyUrlRef = useRef<string | undefined>(settings.updateProxyUrl?.trim() || undefined);
+  const pagePreviewRef = useRef<PagePreviewState | null>(null);
+  const pagePreviewMounted = useRef(false);
 
   const appendCommand = useCallback((command: CommandResult) => {
     setCommands((current) => [command, ...current].slice(0, 80));
@@ -563,6 +575,65 @@ export default function App() {
     void loadPreviewFile(previewState.path, relativePath);
   }
 
+  const updatePagePreview = useCallback((patch: Partial<PagePreviewState>) => {
+    const current = pagePreviewRef.current;
+    if (!current) return;
+    const next = { ...current, ...patch };
+    pagePreviewRef.current = next;
+    setPagePreview(next);
+  }, []);
+
+  const previewSkillPage = useCallback((result: SkillSearchResult) => {
+    const next: PagePreviewState = { result, status: "loading" };
+    pagePreviewRef.current = next;
+    pagePreviewMounted.current = false;
+    setPagePreview(next);
+  }, []);
+
+  const closePagePreview = useCallback(() => {
+    if (!pagePreviewRef.current) return;
+    pagePreviewRef.current = null;
+    pagePreviewMounted.current = false;
+    setPagePreview(null);
+    void pagePreviewApi.close();
+  }, [pagePreviewApi]);
+
+  // 子 webview 只能按占位区域的几何定位；首次出现即创建，之后只同步尺寸。
+  const layoutPagePreview = useCallback(
+    (bounds: PageBounds) => {
+      const preview = pagePreviewRef.current;
+      if (!preview) return;
+      if (pagePreviewMounted.current) {
+        void pagePreviewApi.setBounds(bounds);
+        return;
+      }
+      pagePreviewMounted.current = true;
+      void pagePreviewApi
+        .show(skillPageUrl(preview.result), bounds)
+        .then(() => updatePagePreview({ status: "ready", error: undefined }))
+        .catch((error) => {
+          pagePreviewMounted.current = false;
+          updatePagePreview({ status: "error", error: errorMessage(error) });
+        });
+    },
+    [pagePreviewApi, updatePagePreview],
+  );
+
+  const navigate = useCallback(
+    (view: ViewId) => {
+      closePagePreview();
+      setActiveView(view);
+    },
+    [closePagePreview],
+  );
+
+  useEffect(() => {
+    void pagePreviewApi.closeStale();
+    return () => {
+      void pagePreviewApi.close();
+    };
+  }, [pagePreviewApi]);
+
   const canMutate = environment.overall === "ready";
 
   function prepareInstall(draft: InstallDraft) {
@@ -570,6 +641,7 @@ export default function App() {
   }
 
   function openInstallSheet() {
+    closePagePreview();
     setInstallSheet((current) => ({ ...current, open: true }));
   }
 
@@ -593,7 +665,7 @@ export default function App() {
         appUpdate={appUpdate}
         logOpen={logOpen}
         t={t}
-        onNavigate={setActiveView}
+        onNavigate={navigate}
         onOpenInstall={openInstallSheet}
         onToggleLog={() => setLogOpen((current) => !current)}
         drawer={
@@ -631,6 +703,7 @@ export default function App() {
             t={t}
             onCommand={appendCommand}
             onPrepareInstall={prepareInstall}
+            onPreviewPage={previewSkillPage}
           />
         </div>
 
@@ -669,6 +742,18 @@ export default function App() {
             onRelaunchApp={() => void relaunchApp()}
           />
         </div>
+
+        {pagePreview ? (
+          <SkillPagePreview
+            state={pagePreview}
+            t={t}
+            onLayout={layoutPagePreview}
+            onClose={closePagePreview}
+            onOpenExternal={() =>
+              void openPageInBrowser(skillPageUrl(pagePreview.result)).catch(() => undefined)
+            }
+          />
+        ) : null}
       </AppShell>
 
       <Sheet

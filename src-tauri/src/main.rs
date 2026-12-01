@@ -453,7 +453,7 @@ struct SkillSearchResult {
     source: String,
     description: String,
     tags: Vec<String>,
-    install_hint: Option<String>,
+    page_url: Option<String>,
     raw_line: String,
 }
 
@@ -1741,13 +1741,19 @@ fn parse_find_output(output: &str) -> Vec<SkillSearchResult> {
                 install_count
             },
             tags: Vec::new(),
-            install_hint: pending_url.take(),
+            page_url: pending_url.take().map(|url| normalize_skill_page_url(&url)),
             raw_line: trimmed.to_string(),
         });
     }
 
     results.reverse();
     results
+}
+
+/// CLI 打印的是 `https://skills.sh/<org>/<repo>/<skill>`，站点会 308 跳到 www。
+/// 预览窗口直接请求规范化地址，避免多一跳重定向。
+fn normalize_skill_page_url(url: &str) -> String {
+    url.trim().replacen("://skills.sh/", "://www.skills.sh/", 1)
 }
 
 fn strip_ansi(value: &str) -> String {
@@ -2088,8 +2094,8 @@ mod tests {
         assert_eq!(results[0].source, "anthropics/skills");
         assert_eq!(results[0].description, "359.5K installs");
         assert_eq!(
-            results[0].install_hint.as_deref(),
-            Some("https://skills.sh/anthropics/skills/frontend-design")
+            results[0].page_url.as_deref(),
+            Some("https://www.skills.sh/anthropics/skills/frontend-design")
         );
     }
 
@@ -2561,11 +2567,11 @@ mod tests {
     }
 
     #[test]
-    fn parse_find_output_no_url_hint_when_missing() {
+    fn parse_find_output_no_page_url_when_missing() {
         let output = "anthropics/skills@code-review 10 installs\n";
         let results = parse_find_output(output);
         assert_eq!(results.len(), 1);
-        assert!(results[0].install_hint.is_none());
+        assert!(results[0].page_url.is_none());
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import { Download, Search as SearchIcon, X } from "lucide-react";
+import { Download, ExternalLink, Search as SearchIcon, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { SkillsApi } from "../api/skills";
@@ -17,6 +17,7 @@ interface SearchViewProps {
   t: TFunction;
   onCommand: (command: CommandResult) => void;
   onPrepareInstall: (draft: InstallDraft) => void;
+  onPreviewPage: (result: SkillSearchResult) => void;
 }
 
 const EXAMPLES = ["frontend-design", "design-taste-frontend", "office-pptx"];
@@ -25,7 +26,14 @@ function inferSkillName(source: string) {
   return source.split(/[\\/@]/).filter(Boolean).at(-1) ?? "";
 }
 
-export function SearchView({ api, canMutate, t, onCommand, onPrepareInstall }: SearchViewProps) {
+export function SearchView({
+  api,
+  canMutate,
+  t,
+  onCommand,
+  onPrepareInstall,
+  onPreviewPage,
+}: SearchViewProps) {
   const [query, setQuery] = useState("frontend design");
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<SkillSearchResult[]>([]);
@@ -63,6 +71,14 @@ export function SearchView({ api, canMutate, t, onCommand, onPrepareInstall }: S
     }
   }
 
+  function clearResults() {
+    setResults([]);
+    setRawOutput("");
+    setSelected(null);
+    setQuery("");
+    inputRef.current?.focus();
+  }
+
   function prepareSelected(result: SkillSearchResult) {
     setSelected(result);
     onPrepareInstall({ source: result.source, skillNames: [result.name] });
@@ -77,18 +93,18 @@ export function SearchView({ api, canMutate, t, onCommand, onPrepareInstall }: S
 
   function handleListKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const buttons = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>("button.row--result"),
+    const rows = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>("[data-result-row]"),
     );
-    const active = document.activeElement as HTMLButtonElement | null;
-    const index = active ? buttons.indexOf(active) : -1;
+    const active = document.activeElement as HTMLElement | null;
+    const index = active ? rows.indexOf(active) : -1;
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      buttons[Math.min(index + 1, buttons.length - 1)]?.focus();
+      rows[Math.min(index + 1, rows.length - 1)]?.focus();
     } else {
       event.preventDefault();
       if (index <= 0) inputRef.current?.focus();
-      else buttons[index - 1]?.focus();
+      else rows[index - 1]?.focus();
     }
   }
 
@@ -117,7 +133,7 @@ export function SearchView({ api, canMutate, t, onCommand, onPrepareInstall }: S
                 void runSearch();
               } else if (event.key === "ArrowDown" && hasResults) {
                 event.preventDefault();
-                listRef.current?.querySelector<HTMLButtonElement>("button.row--result")?.focus();
+                listRef.current?.querySelector<HTMLElement>("[data-result-row]")?.focus();
               }
             }}
             placeholder={t("search.placeholder")}
@@ -150,16 +166,33 @@ export function SearchView({ api, canMutate, t, onCommand, onPrepareInstall }: S
       </div>
 
       {hasResults ? (
-        <Group title={t("search.resultsCount", { count: results.length })}>
+        <Group
+          title={t("search.resultsCount", { count: results.length })}
+          action={
+            <button className="btn btn--plain btn--sm" type="button" onClick={clearResults}>
+              <X size={12} />
+              {t("search.clear")}
+            </button>
+          }
+        >
           <div onKeyDown={handleListKeyDown} ref={listRef}>
             {results.map((result) => (
-              <button
+              <div
                 key={result.id}
-                type="button"
                 className={`row row--result ${selected?.id === result.id ? "is-selected" : ""}`}
+                data-result-row
+                role="button"
+                tabIndex={0}
+                aria-label={`${result.name} — ${t("search.previewPage")}`}
+                title={t("search.previewPage")}
                 onFocus={() => setSelected(result)}
-                onClick={() => prepareSelected(result)}
-                disabled={!canMutate}
+                onClick={() => onPreviewPage(result)}
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  if (event.key !== "Enter" && event.key !== " ") return;
+                  event.preventDefault();
+                  onPreviewPage(result);
+                }}
               >
                 <span className="row__icon">
                   <IconTile text={monogram(result.name)} large />
@@ -177,12 +210,32 @@ export function SearchView({ api, canMutate, t, onCommand, onPrepareInstall }: S
                   <span className="row__desc">{result.description}</span>
                 </span>
                 <span className="row__cta">
-                  <span className="btn btn--secondary btn--sm">
+                  <button
+                    className="btn btn--secondary btn--sm"
+                    type="button"
+                    disabled={!canMutate}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      prepareSelected(result);
+                    }}
+                  >
                     <Download size={12} />
                     {t("common.install")}
-                  </span>
+                  </button>
+                  <button
+                    className="icon-btn"
+                    type="button"
+                    aria-label={t("search.previewPage")}
+                    title={t("search.previewPage")}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onPreviewPage(result);
+                    }}
+                  >
+                    <ExternalLink size={13} />
+                  </button>
                 </span>
-              </button>
+              </div>
             ))}
           </div>
         </Group>
