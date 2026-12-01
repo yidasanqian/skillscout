@@ -1546,6 +1546,9 @@ fn run_command_with_cwd_and_stream(
         .args(&invocation.prefix_args)
         .args(&args)
         .env("PATH", augmented_path())
+        // skills CLI 的进度动画会无条件对 stdin 建 readline。GUI 进程没有可用的
+        // stdin，继承下去会让子进程 read() 直接 EBADF 崩溃，必须显式给 NUL 设备。
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     #[cfg(windows)]
@@ -1668,8 +1671,9 @@ where
             if bytes_read == 0 {
                 break;
             }
+            let cleaned = sanitize_stream_chunk(&chunk);
             if let Ok(mut output) = buffer.lock() {
-                output.push_str(&chunk);
+                output.push_str(&cleaned);
             }
             if let Some(app) = app.as_ref() {
                 let _ = app.emit(
@@ -1677,7 +1681,7 @@ where
                     CommandOutputEvent {
                         command_id: command_id.clone(),
                         stream,
-                        chunk: chunk.clone(),
+                        chunk: cleaned,
                     },
                 );
             }
@@ -1765,6 +1769,22 @@ fn strip_ansi(value: &str) -> String {
     }
 
     cleaned
+}
+
+/// 清洗发往前端的流式输出：剥 ANSI、归一换行、合并 `\r` 覆盖。
+///
+/// skills CLI 的进度动画用 `\r` 在同一行反复重绘，原样送到 UI 会变成一行
+/// 几 KB 的乱码。终端语义下只有最后一个 `\r` 之后的内容真正留下。
+fn sanitize_stream_chunk(chunk: &str) -> String {
+    // clack 的进度动画靠 CSI 1G（光标归位）+ CSI J（清行）原地重绘，不用 \r。
+    // 先把 1G 归一成 \r，剥掉其余转义后，每行只保留最后一次重绘的内容。
+    let with_cr = chunk.replace("\x1b[1G", "\r").replace("\x1b[1;1H", "\r");
+    let normalized = strip_ansi(&with_cr).replace("\r\n", "\n");
+    normalized
+        .split('\n')
+        .map(|line| line.rsplit_once('\r').map_or(line, |(_, tail)| tail))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn parse_list_output(output: &str, scope: &Scope, agents: &[String]) -> Option<Vec<SkillRecord>> {
@@ -2307,6 +2327,44 @@ mod tests {
     #[test]
     fn strip_ansi_empty_string() {
         assert_eq!(strip_ansi(""), "");
+    }
+
+    // ── sanitize_stream_chunk ────────────────────────────────────────────────
+
+    #[test]
+    fn sanitize_stream_chunk_keeps_last_carriage_return_segment() {
+        let raw = "\x1b[1G\x1b[JDownloading 1 source…\r\x1b[1G\x1b[JDownloaded 1 source\n";
+        assert_eq!(sanitize_stream_chunk(raw), "Downloaded 1 source\n");
+    }
+
+    #[test]
+    fn sanitize_stream_chunk_normalizes_crlf() {
+        assert_eq!(sanitize_stream_chunk("line1\r\nline2\n"), "line1\nline2\n");
+    }
+
+    #[test]
+    fn sanitize_stream_chunk_strips_ansi_without_carriage_return() {
+        assert_eq!(sanitize_stream_chunk("\x1b[32mok\x1b[0m\n"), "ok\n");
+    }
+
+    #[test]
+    fn sanitize_stream_chunk_passes_plain_text_through() {
+        assert_eq!(
+            sanitize_stream_chunk("  ✓ Updated chrome-cdp\n"),
+            "  ✓ Updated chrome-cdp\n"
+        );
+    }
+
+    #[test]
+    fn sanitize_stream_chunk_handles_multiline_with_carriage_returns() {
+        assert_eq!(sanitize_stream_chunk("a\rb\nc\rd\ne\n"), "b\nd\ne\n");
+    }
+
+    #[test]
+    fn sanitize_stream_chunk_merges_csi_repaint_frames() {
+        let raw = "\x1b[?25l•  Downloading 1 source…\x1b[1G\x1b[Jo  Downloading 1 source…\
+\x1b[1G\x1b[J✳  Downloading 1 source…\x1b[1G\x1b[JDownloaded 1 source\n\x1b[?25h";
+        assert_eq!(sanitize_stream_chunk(raw), "Downloaded 1 source\n");
     }
 
     // ── string_field ─────────────────────────────────────────────────────────
