@@ -158,6 +158,26 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "${GITHUB_REF_NAME}" latest.json --clobber
 
+      - name: Generate SHA256SUMS and verification notes
+        run: node .github/scripts/release-checksums.mjs release-artifacts SHA256SUMS.txt release-verification.md
+
+      - name: Upload SHA256SUMS.txt to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${GITHUB_REF_NAME}" SHA256SUMS.txt --clobber
+
+      - name: Append verification notes to release body
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "${GITHUB_REF_NAME}" --json body -q .body > release-body.md
+          {
+            cat release-body.md
+            echo
+            cat release-verification.md
+          } > release-notes.md
+          gh release edit "${GITHUB_REF_NAME}" --notes-file release-notes.md
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
