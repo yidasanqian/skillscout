@@ -49,7 +49,7 @@ cargo test --manifest-path src-tauri/Cargo.toml  # Rust 单元测试
 - `canMutate`（App.tsx）仅在 `environment.overall === "ready"` 时为 `true`，控制所有写操作入口。
 - 项目范围安装必须提供 `projectPath`，Rust 端执行前校验其为有效目录。
 - `run_skills_raw` 白名单：仅允许 `find`、`list`、`add`、`remove`、`update`。
-- 命令超时 120 秒（`COMMAND_TIMEOUT` 常量）。
+- 命令超时 120 秒（`COMMAND_TIMEOUT` 常量）；`add`/`update` 需要克隆仓库，走 `NETWORK_COMMAND_TIMEOUT` 600 秒，并向 `npx skills` 子进程注入设置页的网络代理（`NETWORK_PROXY`）。
 
 **解耦约束：**
 - 视图组件不直接调用 API；所有异步操作由 App.tsx 的回调（`requestInstall`、`requestRemove`、`requestUpdate` 等）统一发起。

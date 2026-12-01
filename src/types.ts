@@ -10,7 +10,8 @@ export type EnvironmentOverall = "checking" | "ready" | "partial" | "missing";
 
 export interface UserSettings {
   defaultScope: Scope;
-  updateProxyUrl?: string;
+  /** 网络代理：同时作用于应用更新、技能安装与更新、skills.sh 榜单请求。 */
+  networkProxyUrl?: string;
 }
 
 export type AppUpdatePhase =

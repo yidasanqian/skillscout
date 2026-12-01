@@ -16,6 +16,7 @@ import { Sheet } from "./components/Sheet";
 import { SkillPreviewDialog, type SkillPreviewState } from "./components/SkillPreviewDialog";
 import { SkillPagePreview, type PagePreviewState } from "./components/SkillPagePreview";
 import { createTranslator, getInitialLocale, persistLocale } from "./i18n";
+import { normalizeProxyUrl } from "./utils/proxy";
 import type {
   AgentCatalogResponse,
   AppUpdateState,
@@ -77,10 +78,12 @@ function loadSettings(): UserSettings {
   try {
     const stored = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!stored) return defaultSettings;
-    const parsed = JSON.parse(stored) as Partial<UserSettings>;
+    const parsed = JSON.parse(stored) as Partial<UserSettings> & { updateProxyUrl?: string };
+    const { updateProxyUrl, ...rest } = parsed;
     return {
       ...defaultSettings,
-      ...parsed,
+      ...rest,
+      networkProxyUrl: rest.networkProxyUrl ?? updateProxyUrl,
     };
   } catch {
     return defaultSettings;
@@ -149,7 +152,7 @@ export default function App() {
   });
   const [appUpdate, setAppUpdate] = useState<AppUpdateState>(initialAppUpdateState);
   const installedRequestId = useRef(0);
-  const updateProxyUrlRef = useRef<string | undefined>(settings.updateProxyUrl?.trim() || undefined);
+  const networkProxyUrlRef = useRef<string | undefined>(normalizeProxyUrl(settings.networkProxyUrl));
   const pagePreviewRef = useRef<PagePreviewState | null>(null);
   const pagePreviewMounted = useRef(false);
 
@@ -275,7 +278,7 @@ export default function App() {
 
     try {
       const currentVersion = await appUpdateApi.getCurrentAppVersion();
-      const update = await appUpdateApi.checkForAppUpdate(updateProxyUrlRef.current);
+      const update = await appUpdateApi.checkForAppUpdate(networkProxyUrlRef.current);
       setAppUpdate({
         phase: update ? "available" : "upToDate",
         currentVersion: update?.currentVersion ?? currentVersion,
@@ -314,7 +317,7 @@ export default function App() {
             contentLength: progress.contentLength,
           }));
         },
-        updateProxyUrlRef.current,
+        networkProxyUrlRef.current,
       );
       setAppUpdate((current) => ({
         ...current,
@@ -348,8 +351,16 @@ export default function App() {
   }, [locale]);
 
   useEffect(() => {
-    updateProxyUrlRef.current = settings.updateProxyUrl?.trim() || undefined;
-  }, [settings.updateProxyUrl]);
+    const proxy = normalizeProxyUrl(settings.networkProxyUrl);
+    networkProxyUrlRef.current = proxy;
+    // 安装/更新 skill 用的是 npx → git/npm/node 子进程，必须把代理同步进后端进程状态，
+    // 否则只有应用更新走代理，技能克隆仍然直连。
+    try {
+      void api.setNetworkProxy(proxy).catch(() => undefined);
+    } catch {
+      // 浏览器模式没有 Tauri 运行时，代理只在桌面端生效。
+    }
+  }, [api, settings.networkProxyUrl]);
 
   useEffect(() => {
     void (async () => {

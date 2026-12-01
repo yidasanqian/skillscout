@@ -149,6 +149,19 @@ export function SettingsView({
           <span className="setting-row__label">{t("settings.timeout")}</span>
           <span className="row__value">{t("settings.timeoutValue")}</span>
         </div>
+        <div className="setting-row">
+          <IconTile icon={Network} />
+          <span className="setting-row__label">{t("settings.network.proxy")}</span>
+          <div className="setting-row__control">
+            <input
+              className="input input--mono"
+              value={settings.networkProxyUrl ?? ""}
+              onChange={(event) => patchSettings({ networkProxyUrl: event.target.value })}
+              placeholder={t("settings.network.proxyPlaceholder")}
+              spellCheck={false}
+            />
+          </div>
+        </div>
       </Group>
 
       <Group
@@ -173,20 +186,6 @@ export function SettingsView({
           <span className="row__value">
             {formatDate(appUpdate.checkedAt, locale, t("settings.update.notChecked"))}
           </span>
-        </div>
-        <div className="setting-row">
-          <IconTile icon={Network} />
-          <span className="setting-row__label">{t("settings.update.proxy")}</span>
-          <div className="setting-row__control">
-            <input
-              className="input input--mono"
-              value={settings.updateProxyUrl ?? ""}
-              onChange={(event) => patchSettings({ updateProxyUrl: event.target.value })}
-              placeholder={t("settings.update.proxyPlaceholder")}
-              spellCheck={false}
-              disabled={updateBusy}
-            />
-          </div>
         </div>
         {appUpdate.phase === "downloading" ? (
           <div className="setting-row">

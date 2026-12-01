@@ -12,13 +12,23 @@ use std::{
     io::{BufRead, BufReader, Read},
     path::{Component, Path, PathBuf},
     process::{Command, Stdio},
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Emitter};
 
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
+// 安装/更新要克隆仓库，120 秒会先于 CLI 自身的克隆超时（300 秒）把进程杀掉，
+// 这里只放宽应用侧预算，克隆超时仍然用 npx skills 的默认值。
+const NETWORK_COMMAND_TIMEOUT: Duration = Duration::from_secs(600);
+
+const PROXY_SCHEMES: [&str; 6] = ["http", "https", "socks4", "socks4a", "socks5", "socks5h"];
+
+/// 设置页里配置的网络代理。安装/更新 skill 走 npx/git/node，只有把设置注入这些子进程的
+/// 环境变量才会真正生效；应用更新由 tauri updater 单独处理。
+static NETWORK_PROXY: Mutex<Option<String>> = Mutex::new(None);
+
 const SKILL_TREE_MAX_ENTRIES: usize = 600;
 const SKILL_TREE_MAX_DEPTH: usize = 6;
 const SKILL_FILE_MAX_BYTES: u64 = 512 * 1024;
@@ -599,15 +609,18 @@ struct LeaderboardPage {
     page: u32,
 }
 
-fn leaderboard_client() -> &'static reqwest::Client {
-    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
-            .timeout(SKILLS_SH_TIMEOUT)
-            .user_agent(concat!("SkillScout/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .unwrap_or_else(|_| reqwest::Client::new())
-    })
+fn leaderboard_client() -> Result<reqwest::Client, String> {
+    let mut builder = reqwest::Client::builder()
+        .timeout(SKILLS_SH_TIMEOUT)
+        .user_agent(concat!("SkillScout/", env!("CARGO_PKG_VERSION")));
+    if let Some(proxy) = network_proxy() {
+        builder = builder.proxy(
+            reqwest::Proxy::all(&proxy).map_err(|error| format!("代理地址不可用：{error}"))?,
+        );
+    }
+    builder
+        .build()
+        .map_err(|error| format!("初始化 HTTP 客户端失败：{error}"))
 }
 
 fn parse_leaderboard_view(view: &str) -> Result<&str, String> {
@@ -622,7 +635,7 @@ fn parse_leaderboard_view(view: &str) -> Result<&str, String> {
 async fn skills_leaderboard(view: String, page: u32) -> Result<LeaderboardPage, String> {
     let view = parse_leaderboard_view(&view)?;
 
-    let response = leaderboard_client()
+    let response = leaderboard_client()?
         .get(format!("{SKILLS_SH_API}/{view}/{page}"))
         .send()
         .await
@@ -671,7 +684,8 @@ fn main() {
             run_skills_raw,
             check_symlink_paths,
             skill_tree,
-            read_skill_file
+            read_skill_file,
+            set_network_proxy
         ])
         .run(tauri::generate_context!())
         .expect("failed to run SkillScout");
@@ -758,6 +772,15 @@ async fn skill_tree(path: String) -> Result<SkillTreeResponse, String> {
 #[tauri::command]
 async fn read_skill_file(path: String, relative_path: String) -> Result<String, String> {
     run_blocking(move || read_skill_file_blocking(path, relative_path)).await
+}
+
+#[tauri::command]
+fn set_network_proxy(proxy: Option<String>) -> Result<(), String> {
+    let normalized = normalize_proxy_url(proxy)?;
+    if let Ok(mut guard) = NETWORK_PROXY.lock() {
+        *guard = normalized;
+    }
+    Ok(())
 }
 
 fn skill_tree_blocking(path: String) -> Result<SkillTreeResponse, String> {
@@ -1599,6 +1622,86 @@ fn command_to_check(name: &str, result: &CommandResult) -> EnvironmentCheck {
     }
 }
 
+fn command_timeout(args: &[String]) -> Duration {
+    match skills_subcommand(args) {
+        Some("add") | Some("update") => NETWORK_COMMAND_TIMEOUT,
+        _ => COMMAND_TIMEOUT,
+    }
+}
+
+/// 用 url crate 解析设置里的代理：没有写协议时补 `http://`，其余交给解析器判定，
+/// 这样 `localhost:7890` 与 `127.0.0.1:7890` 都能认，非法地址在设置时就报错。
+fn normalize_proxy_url(proxy: Option<String>) -> Result<Option<String>, String> {
+    let Some(raw) = proxy else {
+        return Ok(None);
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let candidate = if trimmed.contains("://") {
+        trimmed.to_string()
+    } else {
+        format!("http://{trimmed}")
+    };
+    let parsed = url::Url::parse(&candidate).map_err(|error| format!("代理地址无效：{error}"))?;
+    if !PROXY_SCHEMES.contains(&parsed.scheme()) {
+        return Err(format!(
+            "不支持的代理协议：{}（只接受 {}）",
+            parsed.scheme(),
+            PROXY_SCHEMES.join("/")
+        ));
+    }
+    if parsed.host_str().is_none() {
+        return Err("代理地址缺少主机名".to_string());
+    }
+    Ok(Some(parsed.to_string()))
+}
+
+fn network_proxy() -> Option<String> {
+    NETWORK_PROXY
+        .lock()
+        .ok()
+        .and_then(|guard| guard.clone())
+}
+
+/// 把代理写进子进程环境：git（clone）、npm（npx 拉包）、Node（CLI 内置 fetch）各认一套变量，
+/// 全部设置才能覆盖安装/更新的每一条网络路径。
+fn apply_proxy_env(command: &mut Command, proxy: &str) {
+    for key in [
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+    ] {
+        command.env(key, proxy);
+    }
+    command
+        .env("npm_config_proxy", proxy)
+        .env("npm_config_https_proxy", proxy)
+        // Node 24+ 的内置 fetch 默认不读代理环境变量；旧版本 Node 会忽略这个变量，不会报错。
+        .env("NODE_USE_ENV_PROXY", "1")
+        // 无人值守：命中需要凭据的仓库时直接失败，而不是挂住等输入。
+        .env("GIT_TERMINAL_PROMPT", "0");
+    apply_git_proxy_config(command, proxy);
+}
+
+/// git 的代理走环境配置项注入，只写通用 `http.proxy`：
+/// 用户 ~/.gitconfig 里的 `http.https://github.com.proxy` 这类按站点配置优先级更高，
+/// 会照常生效、不被设置页的代理顶掉。
+fn apply_git_proxy_config(command: &mut Command, proxy: &str) {
+    let count = env::var("GIT_CONFIG_COUNT")
+        .ok()
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .unwrap_or(0);
+    command
+        .env("GIT_CONFIG_COUNT", (count + 1).to_string())
+        .env(format!("GIT_CONFIG_KEY_{count}"), "http.proxy")
+        .env(format!("GIT_CONFIG_VALUE_{count}"), proxy);
+}
+
 fn run_command(args: Vec<String>, binary_override: Option<&str>) -> CommandResult {
     run_command_with_cwd(args, binary_override, None)
 }
@@ -1635,6 +1738,10 @@ fn run_command_with_cwd_and_stream(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if let Some(proxy) = network_proxy() {
+        apply_proxy_env(&mut command, &proxy);
+    }
+    let timeout = command_timeout(&args);
     #[cfg(windows)]
     command.creation_flags(CREATE_NO_WINDOW);
     if let Some(current_dir) = current_dir {
@@ -1686,7 +1793,7 @@ fn run_command_with_cwd_and_stream(
         match child.try_wait() {
             Ok(Some(status)) => break Some(status),
             Ok(None) => {
-                if started.elapsed() >= COMMAND_TIMEOUT {
+                if started.elapsed() >= timeout {
                     timed_out = true;
                     let _ = child.kill();
                     break child.wait().ok();
@@ -1722,7 +1829,10 @@ fn run_command_with_cwd_and_stream(
         stdout,
         stderr,
         error: if timed_out {
-            Some("command timed out after 120 seconds".to_string())
+            Some(format!(
+                "command timed out after {} seconds",
+                timeout.as_secs()
+            ))
         } else {
             None
         },
@@ -2166,6 +2276,87 @@ fn command_id() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn collect_env(command: &Command) -> Vec<(String, String)> {
+        command
+            .get_envs()
+            .map(|(key, value)| {
+                (
+                    key.to_string_lossy().to_lowercase(),
+                    value
+                        .map(|value| value.to_string_lossy().to_string())
+                        .unwrap_or_default(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn proxy_env_reaches_git_npm_and_node() {
+        let mut command = Command::new("echo");
+        apply_proxy_env(&mut command, "http://127.0.0.1:7890");
+        let envs = collect_env(&command);
+        let find = |name: &str| {
+            envs.iter()
+                .find(|(key, _)| key == name)
+                .map(|(_, value)| value.as_str())
+        };
+
+        assert_eq!(find("https_proxy"), Some("http://127.0.0.1:7890"));
+        assert_eq!(find("all_proxy"), Some("http://127.0.0.1:7890"));
+        assert_eq!(find("npm_config_proxy"), Some("http://127.0.0.1:7890"));
+        assert_eq!(find("node_use_env_proxy"), Some("1"));
+        assert_eq!(find("git_terminal_prompt"), Some("0"));
+        assert!(envs
+            .iter()
+            .any(|(key, value)| key.starts_with("git_config_key_") && value == "http.proxy"));
+        assert!(!envs
+            .iter()
+            .any(|(_, value)| value.contains("http.https://")));
+        assert!(envs.iter().any(|(key, value)| {
+            key.starts_with("git_config_value_") && value == "http://127.0.0.1:7890"
+        }));
+        let existing_config_count = env::var("GIT_CONFIG_COUNT")
+            .ok()
+            .and_then(|value| value.trim().parse::<usize>().ok())
+            .unwrap_or(0);
+        let expected_config_count = (existing_config_count + 1).to_string();
+        assert_eq!(
+            find("git_config_count"),
+            Some(expected_config_count.as_str())
+        );
+    }
+
+    #[test]
+    fn normalizes_proxy_urls() {
+        assert_eq!(normalize_proxy_url(None), Ok(None));
+        assert_eq!(normalize_proxy_url(Some("   ".to_string())), Ok(None));
+        assert_eq!(
+            normalize_proxy_url(Some("127.0.0.1:7890".to_string())),
+            Ok(Some("http://127.0.0.1:7890/".to_string()))
+        );
+        assert_eq!(
+            normalize_proxy_url(Some("localhost:7890".to_string())),
+            Ok(Some("http://localhost:7890/".to_string()))
+        );
+        assert_eq!(
+            normalize_proxy_url(Some(" socks5://127.0.0.1:7891 ".to_string())),
+            Ok(Some("socks5://127.0.0.1:7891".to_string()))
+        );
+        assert!(normalize_proxy_url(Some("ftp://127.0.0.1:21".to_string())).is_err());
+        assert!(normalize_proxy_url(Some("http://".to_string())).is_err());
+    }
+
+    #[test]
+    fn network_subcommands_get_a_longer_timeout() {
+        let add = skills_command_args(["add", "leonxlnx/taste-skill", "-g", "-y"]);
+        let update = skills_command_args(["update", "design-taste-frontend", "-g", "-y"]);
+        let list = skills_command_args(["list", "--json"]);
+
+        assert_eq!(command_timeout(&add), NETWORK_COMMAND_TIMEOUT);
+        assert_eq!(command_timeout(&update), NETWORK_COMMAND_TIMEOUT);
+        assert_eq!(command_timeout(&list), COMMAND_TIMEOUT);
+    }
 
     #[test]
     fn parses_colored_find_output() {

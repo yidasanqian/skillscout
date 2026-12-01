@@ -32,6 +32,7 @@ export interface SkillsApi {
   checkSymlinkPaths(paths: string[]): Promise<string[]>;
   skillTree(path: string): Promise<SkillTreeResponse>;
   readSkillFile(path: string, relativePath: string): Promise<string>;
+  setNetworkProxy(proxy?: string): Promise<void>;
 }
 
 function getNpxBinaryName() {
@@ -174,6 +175,9 @@ function createTauriSkillsApi(): SkillsApi {
     },
     readSkillFile(path, relativePath) {
       return invokeTauri<string>("read_skill_file", { path, relativePath });
+    },
+    setNetworkProxy(proxy) {
+      return invokeTauri<void>("set_network_proxy", { proxy: proxy ?? null });
     },
   };
 }
