@@ -34,7 +34,7 @@ export function SearchView({
   onPrepareInstall,
   onPreviewPage,
 }: SearchViewProps) {
-  const [query, setQuery] = useState("frontend design");
+  const [query, setQuery] = useState("chrome-cdp-kit");
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<SkillSearchResult[]>([]);
   const [rawOutput, setRawOutput] = useState("");
