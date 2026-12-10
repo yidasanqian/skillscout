@@ -727,8 +727,10 @@ export default function App() {
             api={api}
             canMutate={canMutate}
             t={t}
+            installedSkills={installedSkills}
             onCommand={appendCommand}
             onPrepareInstall={prepareInstall}
+            onUpdate={requestUpdate}
             onPreviewPage={previewSkillPage}
           />
         </div>

@@ -1,5 +1,5 @@
-import { Download, ExternalLink, Search as SearchIcon, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Download, ExternalLink, Search as SearchIcon, Upload, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { SkillsApi } from "../api/skills";
 import { CopyButton } from "../components/CopyButton";
@@ -7,16 +7,19 @@ import { EmptyState } from "../components/EmptyState";
 import { IconTile } from "../components/IconTile";
 import { Group } from "../components/Panel";
 import type { TFunction } from "../i18n";
-import type { CommandResult, InstallDraft, SkillSearchResult } from "../types";
+import type { CommandResult, InstallDraft, SkillRecord, SkillSearchResult } from "../types";
 import { formatTerminalOutput } from "../utils/terminal";
 import { monogram } from "../utils/monogram";
+import { findInstalledSkill } from "../utils/installed";
 
 interface SearchViewProps {
   api: SkillsApi;
   canMutate: boolean;
   t: TFunction;
+  installedSkills: SkillRecord[];
   onCommand: (command: CommandResult) => void;
   onPrepareInstall: (draft: InstallDraft) => void;
+  onUpdate: (skill: SkillRecord) => void;
   onPreviewPage: (result: SkillSearchResult) => void;
 }
 
@@ -30,8 +33,10 @@ export function SearchView({
   api,
   canMutate,
   t,
+  installedSkills,
   onCommand,
   onPrepareInstall,
+  onUpdate,
   onPreviewPage,
 }: SearchViewProps) {
   const [query, setQuery] = useState("chrome-cdp-kit");
@@ -42,6 +47,15 @@ export function SearchView({
   const [rawSource, setRawSource] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+
+  const rows = useMemo(
+    () =>
+      results.map((result) => ({
+        result,
+        installed: findInstalledSkill(installedSkills, result.name),
+      })),
+    [results, installedSkills],
+  );
 
   useEffect(() => {
     function focusSearch(event: KeyboardEvent) {
@@ -176,7 +190,7 @@ export function SearchView({
           }
         >
           <div onKeyDown={handleListKeyDown} ref={listRef}>
-            {results.map((result) => (
+            {rows.map(({ result, installed }) => (
               <div
                 key={result.id}
                 className={`row row--result ${selected?.id === result.id ? "is-selected" : ""}`}
@@ -210,18 +224,33 @@ export function SearchView({
                   <span className="row__desc">{result.description}</span>
                 </span>
                 <span className="row__cta">
-                  <button
-                    className="btn btn--secondary btn--sm"
-                    type="button"
-                    disabled={!canMutate}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      prepareSelected(result);
-                    }}
-                  >
-                    <Download size={12} />
-                    {t("common.install")}
-                  </button>
+                  {installed ? (
+                    <button
+                      className="btn btn--secondary btn--sm"
+                      type="button"
+                      disabled={!canMutate}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onUpdate(installed);
+                      }}
+                    >
+                      <Upload size={12} />
+                      {t("common.update")}
+                    </button>
+                  ) : (
+                    <button
+                      className="btn btn--secondary btn--sm"
+                      type="button"
+                      disabled={!canMutate}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        prepareSelected(result);
+                      }}
+                    >
+                      <Download size={12} />
+                      {t("common.install")}
+                    </button>
+                  )}
                   <button
                     className="icon-btn"
                     type="button"
